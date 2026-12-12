@@ -8,7 +8,7 @@
 set -eu
 
 REPO="mpchachi/gesto"
-BASE="https://github.com/${REPO}/releases/latest/download"
+BASE="${GESTO_BASE_URL:-https://github.com/${REPO}/releases/latest/download}"
 DMG_NAME="Gesto_universal.dmg"
 APP_NAME="Gesto.app"
 DEST="/Applications"
@@ -31,9 +31,19 @@ trap cleanup EXIT INT TERM
 
 bold "Instalando Gesto…"
 dim "Descargando la última versión"
-curl -fL --progress-bar "${BASE}/${DMG_NAME}" -o "${TMP}/${DMG_NAME}" || fail "No se pudo descargar ${DMG_NAME}"
+if ! curl -fL --progress-bar "${BASE}/${DMG_NAME}" -o "${TMP}/${DMG_NAME}" 2>/dev/null; then
+  # Private repository (or no network to github.com/releases): fall back to the GitHub CLI,
+  # which uses your own login.
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    dim "Descargando con GitHub CLI"
+    gh release download --repo "$REPO" --pattern "${DMG_NAME}" --pattern "${DMG_NAME}.sha256" --dir "$TMP" --clobber || fail "No se pudo descargar ${DMG_NAME}"
+    cp "${TMP}/${DMG_NAME}.sha256" "${TMP}/sum" 2>/dev/null || true
+  else
+    fail "No se pudo descargar ${DMG_NAME}"
+  fi
+fi
 
-if curl -fsSL "${BASE}/${DMG_NAME}.sha256" -o "${TMP}/sum" 2>/dev/null; then
+if [ -s "${TMP}/sum" ] || curl -fsSL "${BASE}/${DMG_NAME}.sha256" -o "${TMP}/sum" 2>/dev/null; then
   expected=$(cut -d' ' -f1 < "${TMP}/sum")
   actual=$(shasum -a 256 "${TMP}/${DMG_NAME}" | cut -d' ' -f1)
   [ "$expected" = "$actual" ] || fail "La suma SHA-256 no coincide; descarga corrupta."
@@ -63,5 +73,5 @@ fi
 xattr -dr com.apple.quarantine "${DEST}/${APP_NAME}" 2>/dev/null || true
 
 bold "✓ Gesto está en ${DEST}"
-open "${DEST}/${APP_NAME}"
+[ -n "${GESTO_NO_OPEN:-}" ] || open "${DEST}/${APP_NAME}"
 dim "Busca el icono de Gesto en la barra de menús."

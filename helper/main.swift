@@ -322,6 +322,40 @@ final class Dictation {
 
 let dictation = Dictation()
 
+// Diagnostics / tests: transcribe an audio file with the same on-device recognizer.
+var fileTask: SFSpeechRecognitionTask?
+
+func transcribeFile(_ path: String, _ locale: String, _ done: @escaping ([String: Any]) -> Void) {
+  func run() {
+    guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+      return done(["error": "speechPermission", "auth": speechAuthString(SFSpeechRecognizer.authorizationStatus())])
+    }
+    guard let rec = SFSpeechRecognizer(locale: Locale(identifier: locale)) else {
+      return done(["error": "unsupportedLocale"])
+    }
+    let onDevice = rec.supportsOnDeviceRecognition
+    let req = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: path))
+    req.requiresOnDeviceRecognition = onDevice
+    req.shouldReportPartialResults = false
+    var finished = false
+    fileTask = rec.recognitionTask(with: req) { result, error in
+      if finished { return }
+      if let r = result, r.isFinal {
+        finished = true
+        done(["text": r.bestTranscription.formattedString, "onDevice": onDevice])
+      } else if let e = error {
+        finished = true
+        done(["error": e.localizedDescription, "onDevice": onDevice])
+      }
+    }
+  }
+  if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+    SFSpeechRecognizer.requestAuthorization { _ in DispatchQueue.main.async { run() } }
+  } else {
+    run()
+  }
+}
+
 // MARK: - SF Symbols
 
 /// Renders an SF Symbol to a PNG (black on transparent), used by the web UI as a CSS mask so it
@@ -464,6 +498,10 @@ func handle(_ msg: [String: Any]) {
     reply(id, frontmostApp())
   case "runningApps":
     reply(id, runningApps())
+  case "transcribeFile":
+    let path = msg["path"] as? String ?? ""
+    let locale = msg["locale"] as? String ?? "en-US"
+    transcribeFile(path, locale) { r in reply(id, r) }
   case "supportedLocales":
     let locales = SFSpeechRecognizer.supportedLocales().map { $0.identifier }.sorted()
     reply(id, locales)
