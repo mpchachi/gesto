@@ -115,8 +115,7 @@ fn set_tray_state(handles: State<'_, TrayHandles>, state: String, paused: bool) 
         _ => (TRAY_IDLE, "Gesto está activo"),
     };
     let img = Image::from_bytes(bytes).map_err(|e| e.to_string())?;
-    handles.tray.set_icon(Some(img)).map_err(|e| e.to_string())?;
-    handles.tray.set_icon_as_template(true).map_err(|e| e.to_string())?;
+    handles.tray.set_icon_templated(Some(img)).map_err(|e| e.to_string())?;
     handles.status.set_text(label).map_err(|e| e.to_string())?;
     handles.pause.set_checked(paused).map_err(|e| e.to_string())?;
     Ok(())
@@ -143,8 +142,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<TrayHandles> {
         ],
     )?;
     let tray = TrayIconBuilder::with_id("gesto")
-        .icon(Image::from_bytes(TRAY_IDLE)?)
-        .icon_as_template(true)
+        .icon_templated(Image::from_bytes(TRAY_IDLE)?)
         .tooltip("Gesto")
         .menu(&menu)
         .show_menu_on_left_click(true)

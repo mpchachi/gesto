@@ -76,7 +76,6 @@
       "signingIdentity": "-",
       "hardenedRuntime": true,
       "entitlements": "Entitlements.plist",
-      "infoPlist": "Info.plist",
       "dmg": {
         "background": "dmg/background.png",
         "windowSize": { "width": 660, "height": 420 },

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const OUT = 'public/models/hand_landmarker.task';
 // Pinned digest: a changed upstream file must be reviewed, not silently shipped.
-const SHA256 = process.env.GESTO_MODEL_SHA256 ?? '';
+const SHA256 = process.env.GESTO_MODEL_SHA256 ?? 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1';
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 
