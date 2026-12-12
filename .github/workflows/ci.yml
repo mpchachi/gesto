@@ -80,7 +80,7 @@ jobs:
           OUT=$( (printf '{"id":1,"cmd":"ping"}\n{"id":2,"cmd":"permissions"}\n{"id":3,"cmd":"symbol","name":"hand.raised.fill"}\n{"id":4,"cmd":"supportedLocales"}\n'; sleep 3) | "$HELPER" )
           echo "$OUT" | head -c 2000
           echo "$OUT" | grep -q '"event":"ready"'
-          echo "$OUT" | grep -q '"id":1,'
+          echo "$OUT" | grep -qE '"id":1[,}]'
           echo "$OUT" | grep -q '"png"'
       - name: Lint installer and Homebrew cask
         run: |
