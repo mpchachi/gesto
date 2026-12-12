@@ -1,4 +1,4 @@
-﻿import { GestureEngine } from '../src/engine/engine';
+import { GestureEngine } from '../src/engine/engine';
 import type { Label } from '../src/engine/synth';
 import type { EngineConfig, Frame, GestureEvent } from '../src/engine/types';
 

@@ -1,0 +1,107 @@
+name: Release
+
+# Push a tag like v0.1.0 → universal .dmg + updater bundle + latest.json on GitHub Releases.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  RUSTFLAGS: -D warnings
+  HAS_APPLE: ${{ secrets.APPLE_CERTIFICATE != '' }}
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      - run: npm run setup
+      - run: bash scripts/build-helper.sh
+
+      # Notarization is ready but optional: it switches on by itself once the Apple
+      # secrets exist (Developer ID, 99 $/year). Until then the app is ad-hoc signed.
+      - name: Import Developer ID certificate (optional)
+        if: env.HAS_APPLE == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          echo "$APPLE_CERTIFICATE" | base64 --decode > cert.p12
+          security create-keychain -p ci build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security import cert.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci build.keychain
+          rm cert.p12
+
+      # Ad-hoc signed build (default, free).
+      - uses: tauri-apps/tauri-action@v0
+        if: env.HAS_APPLE != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Gesto ${{ github.ref_name }}
+          releaseBody: |
+            **Instalar**
+            ```
+            curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | sh
+            ```
+            o con Homebrew: `brew install --cask mpchachi/gesto/gesto`
+            o descarga `Gesto_universal.dmg` y arrástralo a Aplicaciones.
+          releaseDraft: false
+          prerelease: false
+          args: --target universal-apple-darwin
+          includeUpdaterJson: true
+
+      # Developer ID signed + notarized build (once the Apple secrets exist).
+      - uses: tauri-apps/tauri-action@v0
+        if: env.HAS_APPLE == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Gesto ${{ github.ref_name }}
+          releaseBody: |
+            **Instalar**
+            ```
+            curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | sh
+            ```
+            o con Homebrew: `brew install --cask mpchachi/gesto/gesto`
+            o descarga `Gesto_universal.dmg` y arrástralo a Aplicaciones.
+          releaseDraft: false
+          prerelease: false
+          args: --target universal-apple-darwin
+          includeUpdaterJson: true
+      - name: Stable download name (Gesto_universal.dmg)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DMG=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n1)
+          cp "$DMG" Gesto_universal.dmg
+          gh release upload "${{ github.ref_name }}" Gesto_universal.dmg --clobber
+          shasum -a 256 Gesto_universal.dmg | tee Gesto_universal.dmg.sha256
+          gh release upload "${{ github.ref_name }}" Gesto_universal.dmg.sha256 --clobber

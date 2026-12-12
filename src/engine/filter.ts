@@ -1,4 +1,4 @@
-﻿/**
+/**
  * One Euro filter (Casiez et al. 2012): low lag when moving fast, smooth when still.
  * Used per landmark coordinate to remove tracker jitter before classification.
  */

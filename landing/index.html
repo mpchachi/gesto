@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gesto — Controla tu Mac con la mano</title>
+    <meta name="description" content="Pellizca para dictar, levanta el pulgar para enviar y desliza para cambiar de pestaña. Gratis, de código abierto y 100 % local." />
+    <meta property="og:title" content="Gesto — Controla tu Mac con la mano" />
+    <meta property="og:description" content="Pellizca para dictar, 👍 para enviar, desliza para cambiar de pestaña. Gratis, open source y todo en tu Mac." />
+    <meta property="og:image" content="./og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./icon.png" />
+    <meta name="theme-color" content="#0b0b0c" />
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="#"><img src="./icon.png" alt="" width="26" height="26" /> gesto</a>
+      <nav>
+        <a href="#como">Cómo funciona</a>
+        <a href="#privacidad">Privacidad</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/mpchachi/gesto" class="gh" aria-label="GitHub">GitHub <span id="stars"></span></a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow"><span class="dot"></span> Gratis · código abierto · macOS 12+</p>
+        <h1>Controla tu Mac<br /><em>con la mano.</em></h1>
+        <p class="sub">Pellizca para dictar. Levanta el pulgar para enviar. Desliza para cambiar de pestaña. Sin tocar el teclado, y sin que tu vídeo salga del Mac.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/mpchachi/gesto/releases/latest/download/Gesto_universal.dmg">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.8-1.3z"/></svg>
+            Descargar para macOS
+          </a>
+          <button class="cmd" id="copy" type="button" aria-label="Copiar comando de instalación">
+            <code>curl -fsSL https://raw.githubusercontent.com/mpchachi/gesto/main/install.sh | sh</code>
+            <span class="copy-hint">Copiar</span>
+          </button>
+        </div>
+        <p class="tiny">Apple Silicon e Intel<span id="downloads"></span></p>
+      </section>
+
+      <section class="stage-wrap" aria-label="Demostración">
+        <div class="mac" id="mac">
+          <div class="menubar">
+            <span class="apple"></span><b>Mensajes</b><span>Archivo</span><span>Edición</span><span>Ventana</span>
+            <div class="island" id="island" data-state="idle">
+              <span class="i-left"></span>
+              <span class="i-text"></span>
+              <span class="i-right"></span>
+            </div>
+            <span class="mb-right"><i class="tray"></i> 10:24</span>
+          </div>
+          <div class="desk">
+            <div class="window">
+              <div class="tabs" id="tabs">
+                <span class="tab active">Laura</span><span class="tab">Equipo diseño</span><span class="tab">Mamá</span>
+              </div>
+              <div class="chat" id="chat">
+                <div class="msg in">¿Te viene bien vernos esta semana? 🙂</div>
+              </div>
+              <div class="composer"><span id="draft" class="draft"></span><span class="caret"></span></div>
+            </div>
+            <div class="cam" aria-hidden="true">
+              <canvas id="hand"></canvas>
+              <span class="cam-label">● local</span>
+            </div>
+          </div>
+        </div>
+        <p class="caption" id="caption">Motor real de Gesto, reproduciendo una mano grabada</p>
+      </section>
+
+      <section id="como" class="gestures">
+        <h2>Cuatro gestos. <em>Nada que memorizar.</em></h2>
+        <div class="cards">
+          <article class="card" style="--c: #ff7a45">
+            <div class="glyph">🤏</div>
+            <h3>Pellizca</h3>
+            <p>Junta pulgar e índice y habla. Al soltar, el texto aparece donde está el cursor. ⌘Z lo deshace de una vez.</p>
+            <span class="tag">Dictar</span>
+          </article>
+          <article class="card" style="--c: #30d158">
+            <div class="glyph">👍</div>
+            <h3>Pulgar arriba</h3>
+            <p>Pulsa Return en la app activa. Dicta un mensaje y envíalo sin tocar nada.</p>
+            <span class="tag">Enviar</span>
+          </article>
+          <article class="card" style="--c: #0a84ff">
+            <div class="glyph">✌️</div>
+            <h3>Dos dedos y desliza</h3>
+            <p>Cambia de pestaña en Safari, Chrome, Arc o Finder con un gesto rápido a un lado.</p>
+            <span class="tag">Pestañas</span>
+          </article>
+          <article class="card" style="--c: #bf5af2">
+            <div class="glyph">🖐️</div>
+            <h3>Mano abierta</h3>
+            <p>A los lados cambia de escritorio. Hacia arriba, Mission Control.</p>
+            <span class="tag">Escritorios</span>
+          </article>
+        </div>
+      </section>
+
+      <section id="privacidad" class="privacy">
+        <h2>Privado <em>por diseño.</em></h2>
+        <p class="sub">Cada fotograma se analiza en memoria y se descarta al instante. El dictado usa el reconocimiento de voz local de macOS.</p>
+        <div class="facts">
+          <div><b>Tu vídeo</b><span>En tu Mac</span></div>
+          <div><b>Servidores</b><span>Ninguno</span></div>
+          <div><b>Cuentas</b><span>Ninguna</span></div>
+          <div><b>Código</b><span>Abierto · MIT</span></div>
+        </div>
+        <p class="tiny">La cámara se apaga sola al pausar, bloquear la pantalla o cerrar la tapa. El LED verde te lo confirma.</p>
+      </section>
+
+      <section class="story">
+        <blockquote>
+          “Empezó como una idea de accesibilidad para pacientes de ictus. Ahora controla mi Mac.”
+        </blockquote>
+      </section>
+
+      <section id="faq" class="faq">
+        <h2>Preguntas</h2>
+        <details open>
+          <summary>¿Cuánto cuesta?</summary>
+          <p>Nada. Gesto es gratis y de código abierto (MIT). Sin suscripción, sin cuenta.</p>
+        </details>
+        <details>
+          <summary>¿Necesita internet?</summary>
+          <p>No. El seguimiento de la mano (MediaPipe) y el dictado se ejecutan en tu Mac. Solo se conecta a GitHub cuando tú buscas una actualización.</p>
+        </details>
+        <details>
+          <summary>¿Qué permisos pide y por qué?</summary>
+          <p>Cámara (para ver tu mano), Accesibilidad (para escribir el texto y pulsar atajos en la app activa) y, si quieres dictar, Micrófono y Reconocimiento de voz.</p>
+        </details>
+        <details>
+          <summary>macOS dice que no puede verificar al desarrollador</summary>
+          <p>Las primeras versiones están firmadas sin certificado de Apple. Con el instalador de una línea o Homebrew no verás el aviso; si descargas el .dmg, haz clic derecho en Gesto › Abrir la primera vez.</p>
+        </details>
+        <details>
+          <summary>¿Funciona en mi Mac?</summary>
+          <p>macOS 12 Monterey o posterior, Apple Silicon e Intel. Cualquier cámara: la integrada, Continuity Camera con el iPhone o una USB.</p>
+        </details>
+        <details>
+          <summary>¿Y si hago un gesto sin querer?</summary>
+          <p>El motor exige que la mano esté quieta un instante antes de deslizar, así que saludar o moverte no cuenta. Puedes ajustar la sensibilidad de cada gesto, desactivarlos o excluir apps (juegos, videollamadas…).</p>
+        </details>
+      </section>
+
+      <section class="final">
+        <h2>Pruébalo en <em>un minuto.</em></h2>
+        <a class="btn primary" href="https://github.com/mpchachi/gesto/releases/latest/download/Gesto_universal.dmg">Descargar Gesto</a>
+        <p class="tiny">o <code>brew tap mpchachi/gesto https://github.com/mpchachi/gesto &amp;&amp; brew install --cask gesto</code></p>
+      </section>
+    </main>
+
+    <footer>
+      <span>© 2026 Gesto · MIT</span>
+      <a href="https://github.com/mpchachi/gesto">GitHub</a>
+      <a href="https://github.com/mpchachi/gesto/issues">Ayuda</a>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

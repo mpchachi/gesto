@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GestureEngine } from '../src/engine/engine';
 import { makeSession, Performer } from '../src/engine/synth';
 import { evaluate, merge, percentile } from './evaluate';

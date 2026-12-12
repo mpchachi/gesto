@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 dist/
 src-tauri/target/
 src-tauri/gen/
@@ -7,3 +7,5 @@ public/models/
 public/mediapipe/
 *.log
 .DS_Store
+site/
+build/

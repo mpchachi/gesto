@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Any Rust warning fails the build.
+  RUSTFLAGS: -D warnings
+
+jobs:
+  engine:
+    name: Gesture engine tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  macos:
+    name: macOS universal build
+    runs-on: macos-15
+    needs: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run setup
+      - name: Build native helper (universal, warnings as errors)
+        run: bash scripts/build-helper.sh
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Build Gesto.app + .dmg (universal)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          # Forks and PRs have no updater key: build without updater artifacts there.
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --target universal-apple-darwin
+          else
+            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+            npx tauri build --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          fi
+      - name: Verify bundle
+        run: |
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/Gesto.app"
+          lipo -info "$APP/Contents/MacOS/gesto"
+          lipo -info "$APP/Contents/MacOS/gesto-helper"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          plutil -p "$APP/Contents/Info.plist" | grep -E "LSUIElement|NSCameraUsageDescription|NSMicrophoneUsageDescription|NSSpeechRecognitionUsageDescription"
+          test -f "$APP/Contents/Resources/../MacOS/gesto-helper"
+          ls -la src-tauri/target/universal-apple-darwin/release/bundle/dmg/
+      - name: Smoke test the helper
+        run: |
+          HELPER="src-tauri/target/universal-apple-darwin/release/bundle/macos/Gesto.app/Contents/MacOS/gesto-helper"
+          OUT=$( (printf '{"id":1,"cmd":"ping"}\n{"id":2,"cmd":"permissions"}\n{"id":3,"cmd":"symbol","name":"hand.raised.fill"}\n{"id":4,"cmd":"supportedLocales"}\n'; sleep 3) | "$HELPER" )
+          echo "$OUT" | head -c 2000
+          echo "$OUT" | grep -q '"event":"ready"'
+          echo "$OUT" | grep -q '"id":1,'
+          echo "$OUT" | grep -q '"png"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gesto-dmg
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error

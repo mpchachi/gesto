@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Synthetic landmark recordings.
  *
  * A small kinematic hand model (3D bones, orthographic projection, tracker-like noise and

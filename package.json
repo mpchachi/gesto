@@ -14,6 +14,8 @@
     "typecheck": "tsc --noEmit",
     "assets": "node scripts/gen-assets.mjs",
     "demo-gif": "node scripts/make-demo-gif.mjs",
+    "landing:dev": "vite --config vite.landing.config.ts",
+    "landing:build": "vite build --config vite.landing.config.ts",
     "tauri": "tauri"
   },
   "dependencies": {

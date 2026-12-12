@@ -1,4 +1,4 @@
-﻿import { LM, type Pose, type Pt } from './types';
+import { LM, type Pose, type Pt } from './types';
 
 export const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));

@@ -1,4 +1,4 @@
-﻿import { HandFilter } from './filter';
+import { HandFilter } from './filter';
 import { classifyPose, computeFeatures, type Features } from './features';
 import {
   DEFAULT_CONFIG,
