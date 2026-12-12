@@ -49,10 +49,11 @@ case "$TEXT" in
   *) ko "Return + Unicode (obtenido: '$TEXT')" ;;
 esac
 
-# single undo removes exactly the last dictation
-send '{"id":13,"cmd":"key","combo":"cmd+z"}' 1
+# single undo removes exactly the last dictation (two dictations in a row)
+send '{"id":13,"cmd":"insertText","text":" y un tercer dictado bastante largo"}' 1.5
+send '{"id":14,"cmd":"key","combo":"cmd+z"}' 1
 TEXT=$(field text)
-[ "$TEXT" = $'Hola desde Gesto\n' ] && ok "un solo ⌘Z deshace el último dictado entero" || ko "⌘Z (obtenido: '$TEXT')"
+[ "$TEXT" = $'Hola desde Gesto\nsegunda línea con acentos ñ' ] && ok "un solo ⌘Z deshace el último dictado entero (y nada más)" || ko "⌘Z (obtenido: '$TEXT')"
 
 # tabs
 send '{"id":20,"cmd":"key","combo":"cmd+shift+]"}' 1
@@ -62,7 +63,7 @@ send '{"id":21,"cmd":"key","combo":"cmd+shift+["}' 1
 
 echo
 echo "Respuestas del helper:"
-grep -E '"id":1[0-3],|"id":2[01],' /tmp/gesto-out | cut -c1-220 || true
+grep -E '"id":1[0-4],|"id":2[01],' /tmp/gesto-out | cut -c1-220 || true
 [ -s /tmp/gesto-err ] && { echo "stderr:"; cat /tmp/gesto-err; }
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

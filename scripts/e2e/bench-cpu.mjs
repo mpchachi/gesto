@@ -40,7 +40,7 @@ const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 760, height: 540 } });
 await page.addInitScript(() => {
   window.__scene = 'blank';
-  navigator.mediaDevices.getUserMedia = async () => {
+  const fake = async () => {
     const c = document.createElement('canvas');
     c.width = 640;
     c.height = 360;
@@ -58,6 +58,9 @@ await page.addInitScript(() => {
     draw();
     return c.captureStream(30);
   };
+  // WebKit has no fake-camera flag: replace getUserMedia on the prototype and the instance.
+  MediaDevices.prototype.getUserMedia = fake;
+  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: fake, configurable: true });
 });
 await page.goto(URL);
 await page.waitForTimeout(4000);
