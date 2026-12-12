@@ -1,7 +1,7 @@
 {
   "name": "gesto",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Control your Mac with hand gestures. Pinch to dictate, thumbs up to send, swipe to switch tabs.",
   "license": "MIT",
   "type": "module",

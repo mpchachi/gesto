@@ -20,7 +20,7 @@ const NAV: { id: Section; label: string; symbol: string; color: string }[] = [
   { id: 'about', label: 'Acerca de', symbol: 'info.circle', color: '#5E5CE6' },
 ];
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 
 export function settingsView(root: HTMLElement, initial: Section = 'general') {
   let section: Section = initial;
