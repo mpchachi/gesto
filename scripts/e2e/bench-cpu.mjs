@@ -174,3 +174,4 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 if (result.idle.mode !== 'idle') throw new Error('tracker did not drop to idle mode');
 if (result.active.handRatio < 0.8) throw new Error('hand photo not detected in active mode');
 if (result.idle.trackerPct >= 5) throw new Error(`idle CPU ${result.idle.trackerPct}% >= 5%`);
+if (result.person.trackerPct >= 5) throw new Error(`idle-with-person CPU ${result.person.trackerPct}% >= 5%`);

@@ -34,7 +34,7 @@ const IDLE_AFTER_MS = 1500;
 const IDLE_INTERVAL_MS = 250;
 const HEARTBEAT_MS = 2000;
 /** with motion but no hand (someone at the desk), look for a hand at most this often */
-const IDLE_DETECT_MS = 500;
+const IDLE_DETECT_MS = 800;
 
 /** Cheap motion detector on a tiny grayscale thumbnail. */
 class MotionGate {
