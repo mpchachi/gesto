@@ -1,0 +1,35 @@
+{
+  "name": "gesto",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Control your Mac with hand gestures. Pinch to dictate, thumbs up to send, swipe to switch tabs.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/fetch-model.mjs && node scripts/copy-wasm.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "assets": "node scripts/gen-assets.mjs",
+    "demo-gif": "node scripts/make-demo-gif.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-autostart": "^2.7.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.4.1",
+    "@tauri-apps/plugin-process": "^2.3.0",
+    "@tauri-apps/plugin-updater": "^2.14.1"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@tauri-apps/cli": "^2.13.0",
+    "gifenc": "^1.0.3",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
