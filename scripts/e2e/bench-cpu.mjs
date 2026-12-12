@@ -40,7 +40,9 @@ const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 760, height: 540 } });
 await page.addInitScript(() => {
   window.__scene = 'blank';
-  const fake = async () => {
+  let shared = null;
+  const fake = async () => (shared ??= make());
+  const make = () => {
     const c = document.createElement('canvas');
     c.width = 640;
     c.height = 360;
@@ -77,6 +79,17 @@ await page.addInitScript(() => {
 await page.goto(URL);
 await page.waitForTimeout(4000);
 
+// Baseline = page + the fake camera itself (a canvas redrawn at 30 fps) playing in a <video>,
+// so the difference is what Gesto's tracker adds on top of having a camera open.
+await page.evaluate(async () => {
+  const s = await navigator.mediaDevices.getUserMedia({ video: true });
+  const v = document.createElement('video');
+  v.muted = true;
+  v.srcObject = s;
+  await v.play();
+  window.__baselineVideo = v;
+});
+await page.waitForTimeout(3000);
 const baseline = await measure(20);
 
 page.on('console', (m) => console.log('[page]', m.text()));
@@ -94,8 +107,8 @@ await page.evaluate(async () => {
   window.__counts = counts;
   await t.start();
 });
-// let the model warm up and the tracker settle into idle mode
-await page.waitForTimeout(6000);
+// let the model warm up (shader compilation, first inferences) and settle into idle mode
+await page.waitForTimeout(15000);
 const s0 = await page.evaluate(() => ({ ...window.__counts, stats: window.__t.stats() }));
 const idle = await measure(IDLE_S);
 const s1 = await page.evaluate(() => ({ ...window.__counts, stats: window.__t.stats() }));
