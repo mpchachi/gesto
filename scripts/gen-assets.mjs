@@ -34,35 +34,57 @@ function squircle(ctx, x, y, w, h, r) {
 }
 
 /**
- * The Gesto mark: index finger and thumb converging into a pinch, with the "spark" between.
- * Drawn in a 100×100 box.
+ * The Gesto mark — "el anillo": thumb and index closing a circle. A hand-drawn ring, thick
+ * at the bottom and tapering towards the gap at the top right, with a spark in the gap.
+ * Reads as a G and as a pinch. Drawn in a 100×100 box.
  */
 function mark(ctx, { stroke = 13, color = '#fff', spark = true, sparkColor = color, alpha = 1 } = {}) {
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = color;
-  ctx.lineWidth = stroke;
-  // index finger, from upper-left sweeping down to the pinch point
+  ctx.fillStyle = color;
+  const cx = 50;
+  const cy = 52;
+  const R = 34;
+  const start = -0.18 * Math.PI; // just right of the top
+  const end = start + 1.72 * Math.PI; // leaves a gap of ~0.28π at the top right
+  const N = 140;
+  // variable-width stroke: build the outline from offset curves
+  const outer = [];
+  const inner = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const a = start + (end - start) * t;
+    // taper both ends, heavier in the lower half (like a brush)
+    const taper = Math.min(1, t / 0.12, (1 - t) / 0.18);
+    const weight = (0.55 + 0.45 * Math.sin(a)) * 0.35 + 0.65;
+    const w = (stroke / 2) * Math.max(0.12, taper) * weight;
+    const r = R + Math.sin(a * 3 + 0.6) * 0.9; // slight hand-drawn wobble
+    outer.push([cx + Math.cos(a) * (r + w), cy + Math.sin(a) * (r + w)]);
+    inner.push([cx + Math.cos(a) * (r - w), cy + Math.sin(a) * (r - w)]);
+  }
   ctx.beginPath();
-  ctx.moveTo(24, 18);
-  ctx.bezierCurveTo(40, 22, 58, 34, 62, 50);
-  ctx.stroke();
-  // thumb, from lower-left rising to meet it
-  ctx.beginPath();
-  ctx.moveTo(20, 84);
-  ctx.bezierCurveTo(34, 82, 52, 74, 58, 64);
-  ctx.stroke();
+  outer.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  for (let i = inner.length - 1; i >= 0; i--) ctx.lineTo(inner[i][0], inner[i][1]);
+  ctx.closePath();
+  ctx.fill();
   if (spark) {
+    // the spark sits in the gap, where the fingertips meet
+    const g = start - 0.14 * Math.PI;
+    const sx = cx + Math.cos(g) * R;
+    const sy = cy + Math.sin(g) * R;
     ctx.fillStyle = sparkColor;
+    const s = stroke * 0.5;
     ctx.beginPath();
-    ctx.arc(78, 57, stroke * 0.62, 0, Math.PI * 2);
+    // four-point sparkle
+    ctx.moveTo(sx, sy - s * 1.6);
+    ctx.quadraticCurveTo(sx, sy, sx + s * 1.6, sy);
+    ctx.quadraticCurveTo(sx, sy, sx, sy + s * 1.6);
+    ctx.quadraticCurveTo(sx, sy, sx - s * 1.6, sy);
+    ctx.quadraticCurveTo(sx, sy, sx, sy - s * 1.6);
     ctx.fill();
   }
   ctx.restore();
 }
-
 // ───────────────────────────── app icon ─────────────────────────────
 {
   const S = 1024;
@@ -83,39 +105,43 @@ function mark(ctx, { stroke = 13, color = '#fff', spark = true, sparkColor = col
   ctx.save();
   squircle(ctx, inset, inset, size, size, 186);
   ctx.clip();
-  const g = ctx.createLinearGradient(inset, inset, inset + size, inset + size);
-  g.addColorStop(0, '#FF9A52');
-  g.addColorStop(0.5, CORAL);
-  g.addColorStop(1, PINK);
+  // warm paper
+  const g = ctx.createLinearGradient(0, inset, 0, inset + size);
+  g.addColorStop(0, '#FBF8F2');
+  g.addColorStop(1, '#EDE4D4');
   ctx.fillStyle = g;
   ctx.fillRect(inset, inset, size, size);
-  // top highlight
-  const hl = ctx.createRadialGradient(S * 0.35, inset, 0, S * 0.35, inset, size * 0.9);
-  hl.addColorStop(0, 'rgba(255,255,255,0.35)');
-  hl.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = hl;
+  // ember glow behind the ring
+  const glow = ctx.createRadialGradient(S / 2, S * 0.52, 0, S / 2, S * 0.52, size * 0.5);
+  glow.addColorStop(0, 'rgba(255,90,46,0.22)');
+  glow.addColorStop(1, 'rgba(255,90,46,0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(inset, inset, size, size);
-  // bottom depth
-  const dp = ctx.createLinearGradient(0, inset + size * 0.55, 0, inset + size);
-  dp.addColorStop(0, 'rgba(120,0,40,0)');
-  dp.addColorStop(1, 'rgba(120,0,40,0.22)');
-  ctx.fillStyle = dp;
-  ctx.fillRect(inset, inset, size, size);
-
-  // mark with a soft glow
-  ctx.translate(inset + size * 0.16, inset + size * 0.14);
-  ctx.scale((size * 0.7) / 100, (size * 0.7) / 100);
-  ctx.shadowColor = 'rgba(255,255,255,0.55)';
-  ctx.shadowBlur = 40;
-  mark(ctx, { stroke: 12.5, color: '#fff', sparkColor: '#FFF3C4' });
+  // the ring, slightly raised: shadow, body, highlight
+  const k = (size * 0.74) / 100;
+  const ox = inset + size * 0.13;
+  const oy = inset + size * 0.11;
+  ctx.save();
+  ctx.translate(ox, oy + 10);
+  ctx.scale(k, k);
+  ctx.filter = 'blur(10px)';
+  mark(ctx, { stroke: 15, color: 'rgba(140,40,10,0.35)', spark: false });
   ctx.restore();
-  save('src-tauri/icons/app-icon.png', c);
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(k, k);
+  const rg = ctx.createLinearGradient(0, 0, 0, 100);
+  rg.addColorStop(0, '#FF7A4F');
+  rg.addColorStop(1, '#F0451C');
+  mark(ctx, { stroke: 15, color: rg, sparkColor: '#161311' });
+  ctx.restore();
+  ctx.restore();  save('src-tauri/icons/app-icon.png', c);
 
   // flat mark for the web UI
   const m = createCanvas(256, 256);
   const mctx = m.getContext('2d');
   mctx.scale(2.56, 2.56);
-  mark(mctx, { stroke: 12, color: '#000' });
+  mark(mctx, { stroke: 14, color: '#FF5A2E', sparkColor: '#161311' });
   save('public/brand/mark.png', m);
 }
 
