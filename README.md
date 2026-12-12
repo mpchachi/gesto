@@ -36,7 +36,7 @@ o descarga [`Gesto_universal.dmg`](https://github.com/mpchachi/gesto/releases/la
 
 | Gesto | Acción | Atajo que envía |
 |---|---|---|
-| 🤏 **Pellizca** (mantén) | Dictar: al soltar, el texto aparece en el cursor | pegado único (⌘Z lo deshace entero) |
+| 🤏 **Pellizca** (mantén) | Dictar con **tu** app (Wispr Flow, Superwhisper, Dictado de macOS) | mantiene Fn / 🌐 |
 | 👍 **Pulgar arriba** | Enviar | `Return` |
 | ✌️ **Dos dedos** y desliza ← → | Pestaña siguiente / anterior | `⌘⇧]` / `⌘⇧[` |
 | 🖐️ **Mano abierta** y desliza ← → | Escritorio siguiente / anterior | `⌃→` / `⌃←` |
@@ -47,7 +47,7 @@ Todo es configurable: sensibilidad por gesto, activar o desactivar cada uno, dir
 ## Privacidad
 
 - **El vídeo nunca sale de tu Mac.** Cada fotograma se analiza en memoria con MediaPipe Hands (modelo y WASM incluidos en la app) y se descarta.
-- **Dictado local**: reconocimiento de voz de macOS con `requiresOnDeviceRecognition`.
+- **Nunca usa el micrófono**: el pellizco solo pulsa Fn; el dictado lo hace la app que tú elijas.
 - **Sin servidor, sin cuentas, sin analíticas.** Solo se conecta a GitHub cuando tú buscas actualizaciones.
 - **La cámara se apaga sola** al pausar, bloquear la pantalla, cerrar la tapa o suspender el Mac.
 

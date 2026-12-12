@@ -11,15 +11,15 @@ Lo que **solo** se puede comprobar con tu cámara, tu voz y tu macOS está aquí
 ## 1. Onboarding (objetivo < 60 s)
 - [ ] Se abre la ventana de bienvenida con la demo animada a la derecha.
 - [ ] Permisos: *Permitir* en Cámara muestra el diálogo de macOS. Accesibilidad abre Ajustes del Sistema › Privacidad › Accesibilidad con Gesto en la lista; al activarlo, la tarjeta cambia a "Permitido" **sola** (sin volver a pulsar).
-- [ ] Micrófono y voz: aparecen los dos diálogos de macOS.
+- [ ] Solo pide Cámara y Accesibilidad (nunca el micrófono).
 - [ ] Solo aparece el diálogo de cámara de macOS, ninguno extra de WebKit (wry concede la captura del WebView por defecto).
 - [ ] Calibración: ves tu cámara (en espejo) con el esqueleto encima; se marcan "palma" y "pellizco".
-- [ ] Primer dictado: pellizca, habla, suelta → el texto aparece en el cuadro. ⌘Z lo borra entero de una vez.
+- [ ] Primer dictado (con Wispr Flow, Superwhisper o el Dictado de macOS configurado en Fn): pellizca, habla, suelta → tu app escribe en el cuadro.
 - [ ] La pantalla final dice "Configurado en N s" con N < 60.
 
 ## 2. Gestos en apps reales
-- [ ] **Pellizco** en Notas, Mensajes, Slack y un campo de Safari: el texto se inserta donde está el cursor; el portapapeles que tenías antes sigue intacto (⌘V después).
-- [ ] Mientras dictas, la isla de arriba se expande con la forma de onda y la transcripción en vivo, y **no** se escribe nada provisional en el documento.
+- [ ] **Pellizco** en Notas, Mensajes, Slack y Safari: tu app de dictado se activa como si mantuvieras Fn y escribe al soltar. Prueba también el modo «Pulsar» en Ajustes › Dictado si tu app funciona en modo alternar.
+- [ ] Mientras pellizcas, la isla se expande con «Fn pulsada».
 - [ ] **Pulgar arriba** en Mensajes envía el mensaje.
 - [ ] **Dos dedos + deslizar** en Safari/Chrome cambia de pestaña (izquierda = siguiente con dirección natural).
 - [ ] **Mano abierta + deslizar** cambia de escritorio; hacia arriba abre Mission Control. (Requiere los atajos ⌃←/⌃→/⌃↑ activos en Ajustes › Teclado › Atajos › Mission Control, que vienen activados por defecto.)
