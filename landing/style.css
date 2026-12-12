@@ -712,6 +712,26 @@ footer a {
   .gestures .cards {
     grid-template-columns: 1fr;
   }
+  .mac {
+    aspect-ratio: 4 / 5;
+  }
+  .menubar > span:not(.apple):not(.mb-right) {
+    display: none;
+  }
+  .window {
+    left: 5%;
+    top: 5%;
+    width: 90%;
+    height: 60%;
+  }
+  .cam {
+    right: 5%;
+    bottom: 4%;
+    width: 46%;
+  }
+  .tab {
+    padding: 6px 9px;
+  }
   .island[data-state='dictating'] {
     width: 240px;
   }
