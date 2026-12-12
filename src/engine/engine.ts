@@ -12,7 +12,7 @@ import {
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Timing constants (ms). Tuned so pose-formed â†’ event stays well under 150 ms. */
+/** Timing constants (ms). Tuned so pose-formed → event stays well under 150 ms. */
 export const TIMING = {
   /** a deep, clean pinch (tips touching) confirms fast; a borderline one must hold longer */
   pinchDwellDeep: 35,
@@ -163,7 +163,7 @@ export class GestureEngine {
     this.lastPose = 'none';
   }
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ pinch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ───────────────────────────── pinch ─────────────────────────────
 
   private stepPinch(f: Features, t: number, out: GestureEvent[]) {
     const s = this.config.sensitivity.pinch;
@@ -211,7 +211,7 @@ export class GestureEngine {
     }
   }
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ thumbs up â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─────────────────────────── thumbs up ───────────────────────────
 
   private stepThumbs(pose: Pose, f: Features, t: number, out: GestureEvent[]) {
     if (!this.config.enabled.thumbsUp) return;
@@ -232,7 +232,7 @@ export class GestureEngine {
     }
   }
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ swipes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ───────────────────────────── swipes ────────────────────────────
 
   private stepSwipe(pose: Pose, f: Features, t: number, out: GestureEvent[]) {
     const sample: Sample = { t, x: f.center.x, y: f.center.y, scale: f.scale, pose };

@@ -10,15 +10,15 @@ const report = (name: string, m: ReturnType<typeof merge>) => {
     `[${name}] events=${m.events} TP=${m.truePositives} FP=${m.falsePositives} missed=${m.missed}/${m.labels} ` +
       `FP-rate=${(fpRate * 100).toFixed(2)}% recall=${((m.truePositives / Math.max(1, m.labels)) * 100).toFixed(1)}% ` +
       `latency p50=${percentile(m.latencies, 50).toFixed(0)}ms p95=${percentile(m.latencies, 95).toFixed(0)}ms ` +
-      `max=${Math.max(0, ...m.latencies).toFixed(0)}ms cpu=${(m.msPerFrame * 1000).toFixed(1)}Âµs/frame`,
+      `max=${Math.max(0, ...m.latencies).toFixed(0)}ms cpu=${(m.msPerFrame * 1000).toFixed(1)}µs/frame`,
   );
   for (const [k, v] of Object.entries(m.byType))
     console.log(`  ${k.padEnd(18)} n=${v.length} p50=${percentile(v, 50).toFixed(0)}ms p95=${percentile(v, 95).toFixed(0)}ms`);
   if (m.details.length) console.log(m.details.slice(0, 25).join('\n'));
 };
 
-describe('gesture engine â€” scripted single gestures', () => {
-  it('pinch â†’ start and end, once', () => {
+describe('gesture engine — scripted single gestures', () => {
+  it('pinch → start and end, once', () => {
     const P = new Performer(1).hold(500).pinchHold(1200).hold(500);
     const m = evaluate(P.render(), P.labels);
     expect(m.truePositives).toBe(1);
@@ -70,14 +70,14 @@ describe('gesture engine â€” scripted single gestures', () => {
   });
 });
 
-describe('gesture engine â€” 2-minute recordings', () => {
+describe('gesture engine — 2-minute recordings', () => {
   it('ordinary hand movement (no gestures): almost no false triggers', () => {
     const runs = SEEDS.map((s) => {
       const P = makeSession(s, 120_000, false);
       return evaluate(P.render(30, { seed: s }), P.labels);
     });
     const m = merge(runs);
-    report('negatives 12Ã—2min', m);
+    report('negatives 12×2min', m);
     const minutes = (12 * 120_000) / 60_000;
     // at most one accidental trigger every ~8 minutes of ordinary movement
     expect(m.falsePositives / minutes).toBeLessThan(0.125);
@@ -89,7 +89,7 @@ describe('gesture engine â€” 2-minute recordings', () => {
       return evaluate(P.render(30, { seed: s + 5 }), P.labels);
     });
     const m = merge(runs);
-    report('mixed 12Ã—2min', m);
+    report('mixed 12×2min', m);
     expect(m.falsePositives / m.events).toBeLessThan(0.05);
     expect(m.truePositives / m.labels).toBeGreaterThan(0.9);
     expect(percentile(m.latencies, 95)).toBeLessThan(150);
@@ -102,7 +102,7 @@ describe('gesture engine â€” 2-minute recordings', () => {
       return evaluate(P.render(24, { seed: s, noise: 0.006, dropout: 0.04 }), P.labels);
     });
     const m = merge(runs);
-    report('noisy 6Ã—2min @24fps', m);
+    report('noisy 6×2min @24fps', m);
     expect(m.falsePositives / m.events).toBeLessThan(0.05);
     expect(m.truePositives / m.labels).toBeGreaterThan(0.85);
     expect(percentile(m.latencies, 95)).toBeLessThan(150);

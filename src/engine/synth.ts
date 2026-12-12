@@ -4,7 +4,7 @@
  * A small kinematic hand model (3D bones, orthographic projection, tracker-like noise and
  * dropouts) driven by scripted "performances": deliberate gestures plus lots of ordinary
  * hand movement in front of a laptop. Used by the test-suite, by the in-app demo/tutorial,
- * and by the landing page animation. Real recordings (Ajustes â†’ DiagnÃ³stico â†’ Grabar)
+ * and by the landing page animation. Real recordings (Ajustes → Diagnóstico → Grabar)
  * use the exact same Frame format and can be dropped into tests/fixtures.
  */
 import type { Frame, Pt, SwipeDir } from './types';
@@ -30,7 +30,7 @@ export interface HandParams {
   /** palm center position in image space (0..1) */
   x: number;
   y: number;
-  /** palm length (wrist â†’ middle knuckle) in image units */
+  /** palm length (wrist → middle knuckle) in image units */
   size: number;
   /** in-plane rotation, degrees (0 = fingers up) */
   roll: number;
@@ -156,7 +156,7 @@ export function projectHand(p: HandParams): Pt[] {
   });
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ performance scripting â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────── performance scripting ─────────────────────────
 
 export type LabelType = 'pinch' | 'thumbs-up' | 'swipe';
 export interface Label {
@@ -165,7 +165,7 @@ export interface Label {
   dir?: SwipeDir;
   /** when the deliberate gesture begins */
   tStart: number;
-  /** when the gesture is complete (pose formed / movement finished) â€” latency reference */
+  /** when the gesture is complete (pose formed / movement finished) — latency reference */
   tDone: number;
   /** when the gesture is over (pinch released, pose left) */
   tEnd: number;
@@ -258,7 +258,7 @@ export class Performer {
     return this;
   }
 
-  // â”€â”€â”€ deliberate gestures â”€â”€â”€
+  // ─── deliberate gestures ───
 
   pinchHold(holdMs: number, closed = this.r() < 0.35) {
     this.pose('open', this.rand(180, 280)).hold(this.rand(120, 300));
@@ -302,7 +302,7 @@ export class Performer {
     return this;
   }
 
-  // â”€â”€â”€ ordinary movement (must NOT trigger anything) â”€â”€â”€
+  // ─── ordinary movement (must NOT trigger anything) ───
 
   wave() {
     // People raise the hand and start waving in one motion: there is no still "armed" phase.

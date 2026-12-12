@@ -3,7 +3,7 @@ import { LM, type Pose, type Pt } from './types';
 export const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Characteristic hand size: mean wristâ†’knuckle distance. Makes features scale-invariant. */
+/** Characteristic hand size: mean wrist→knuckle distance. Makes features scale-invariant. */
 export function handScale(h: Pt[]): number {
   return (
     (dist(h[LM.WRIST], h[LM.INDEX_MCP]) +
@@ -32,7 +32,7 @@ const FINGERS = [
 ] as const;
 
 /**
- * Extension score 0 (curled) â€¦ 1 (straight) for a long finger.
+ * Extension score 0 (curled) … 1 (straight) for a long finger.
  * Combines chain straightness (rotation-invariant) with how far the tip is from the wrist
  * relative to the knuckle (robust to foreshortening of a single bone).
  */
@@ -62,11 +62,11 @@ export interface Features {
   center: { x: number; y: number };
   ext: [number, number, number, number];
   thumb: number;
-  /** thumb tip â†” index tip, in hand scales */
+  /** thumb tip ↔ index tip, in hand scales */
   pinchDist: number;
-  /** thumb tip â†” middle tip, in hand scales */
+  /** thumb tip ↔ middle tip, in hand scales */
   thumbMiddle: number;
-  /** index tip â†” wrist relative to index knuckle â†” wrist */
+  /** index tip ↔ wrist relative to index knuckle ↔ wrist */
   indexReach: number;
   /** angle (deg) between thumb direction and screen-up */
   thumbUpAngle: number;

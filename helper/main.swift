@@ -1,11 +1,11 @@
-// gesto-helper â€” native macOS side of Gesto.
+// gesto-helper — native macOS side of Gesto.
 //
 // A small long-running process bundled inside Gesto.app (Contents/MacOS/gesto-helper).
 // It speaks newline-delimited JSON over stdin/stdout with the Tauri app:
 //
-//   â†’ {"id": 1, "cmd": "permissions"}
-//   â† {"id": 1, "ok": true, "result": {...}}
-//   â† {"event": "screenLocked"}                      (unsolicited events)
+//   → {"id": 1, "cmd": "permissions"}
+//   ← {"id": 1, "ok": true, "result": {...}}
+//   ← {"event": "screenLocked"}                      (unsolicited events)
 //
 // Everything here runs locally. Speech recognition is forced on-device.
 
@@ -148,7 +148,7 @@ func focusedElementInfo() -> [String: Any] {
         let element = focused, CFGetTypeID(element) == AXUIElementGetTypeID() else {
     return ["found": false]
   }
-  let el = element as! AXUIElement
+  let el = unsafeBitCast(element, to: AXUIElement.self)
   var roleRef: CFTypeRef?
   _ = AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &roleRef)
   let role = (roleRef as? String) ?? ""
@@ -325,7 +325,7 @@ let dictation = Dictation()
 // MARK: - SF Symbols
 
 /// Renders an SF Symbol to a PNG (black on transparent), used by the web UI as a CSS mask so it
-/// can be tinted with any color â€” including the system accent color.
+/// can be tinted with any color — including the system accent color.
 func symbolPNG(name: String, size: Double, weight: String) -> String? {
   let weights: [String: NSFont.Weight] = [
     "ultralight": .ultraLight, "thin": .thin, "light": .light, "regular": .regular,
@@ -367,6 +367,8 @@ func runningApps() -> [[String: Any]] {
 
 // MARK: - System observers
 
+var lastAXTrusted = false
+
 func observeSystem() {
   let ws = NSWorkspace.shared.notificationCenter
   ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in event("screensSleep") }
@@ -385,11 +387,11 @@ func observeSystem() {
     event("accentColor", ["hex": accentHex()])
   }
   // Accessibility trust can change at any time from System Settings; poll cheaply.
-  var lastAX = AXIsProcessTrusted()
+  lastAXTrusted = AXIsProcessTrusted()
   Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
     let now = AXIsProcessTrusted()
-    if now != lastAX {
-      lastAX = now
+    if now != lastAXTrusted {
+      lastAXTrusted = now
       event("permissions", permissions())
     }
   }

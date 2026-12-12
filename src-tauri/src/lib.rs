@@ -1,4 +1,4 @@
-//! Gesto â€” Tauri shell.
+//! Gesto — Tauri shell.
 //!
 //! The Rust side is deliberately thin:
 //! * menu-bar app (no Dock icon) with a tray icon that reflects the state,
@@ -32,7 +32,7 @@ const TRAY_HAND: &[u8] = include_bytes!("../icons/tray/hand.png");
 const TRAY_DICTATING: &[u8] = include_bytes!("../icons/tray/dictating.png");
 const TRAY_PAUSED: &[u8] = include_bytes!("../icons/tray/paused.png");
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ native helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────────── native helper ─────────────────────────────
 
 #[derive(Default)]
 struct Helper {
@@ -97,7 +97,7 @@ fn helper_send(helper: State<'_, Arc<Helper>>, msg: Value) -> Result<(), String>
     stdin.flush().map_err(|e| e.to_string())
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ tray â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────── tray ───────────────────────────────
 
 struct TrayHandles {
     tray: TrayIcon<Wry>,
@@ -108,11 +108,11 @@ struct TrayHandles {
 #[tauri::command]
 fn set_tray_state(handles: State<'_, TrayHandles>, state: String, paused: bool) -> Result<(), String> {
     let (bytes, label) = match (paused, state.as_str()) {
-        (true, _) => (TRAY_PAUSED, "Gesto estÃ¡ en pausa"),
-        (_, "dictating") => (TRAY_DICTATING, "Dictandoâ€¦"),
+        (true, _) => (TRAY_PAUSED, "Gesto está en pausa"),
+        (_, "dictating") => (TRAY_DICTATING, "Dictando…"),
         (_, "hand") => (TRAY_HAND, "Mano detectada"),
-        (_, "off") => (TRAY_PAUSED, "CÃ¡mara apagada"),
-        _ => (TRAY_IDLE, "Gesto estÃ¡ activo"),
+        (_, "off") => (TRAY_PAUSED, "Cámara apagada"),
+        _ => (TRAY_IDLE, "Gesto está activo"),
     };
     let img = Image::from_bytes(bytes).map_err(|e| e.to_string())?;
     handles.tray.set_icon(Some(img)).map_err(|e| e.to_string())?;
@@ -123,11 +123,11 @@ fn set_tray_state(handles: State<'_, TrayHandles>, state: String, paused: bool) 
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<TrayHandles> {
-    let status = MenuItem::with_id(app, "status", "Gesto estÃ¡ activo", false, None::<&str>)?;
+    let status = MenuItem::with_id(app, "status", "Gesto está activo", false, None::<&str>)?;
     let pause = CheckMenuItem::with_id(app, "pause", "Pausar Gesto", true, false, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Ajustesâ€¦", true, Some("CmdOrCtrl+,"))?;
+    let settings = MenuItem::with_id(app, "settings", "Ajustes…", true, None::<&str>)?;
     let tutorial = MenuItem::with_id(app, "tutorial", "Practicar gestos", true, None::<&str>)?;
-    let updates = MenuItem::with_id(app, "updates", "Buscar actualizacionesâ€¦", true, None::<&str>)?;
+    let updates = MenuItem::with_id(app, "updates", "Buscar actualizaciones…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir de Gesto", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
@@ -165,7 +165,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<TrayHandles> {
     Ok(TrayHandles { tray, status, pause })
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ windows â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ────────────────────────────── windows ──────────────────────────────
 
 fn show_main_window(app: &AppHandle, route: Option<&str>) {
     if let Some(w) = app.get_webview_window("main") {
@@ -263,7 +263,7 @@ fn quit(app: AppHandle) {
     app.exit(0);
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ run â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────── run ───────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
