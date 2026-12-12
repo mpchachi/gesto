@@ -82,6 +82,11 @@ jobs:
           echo "$OUT" | grep -q '"event":"ready"'
           echo "$OUT" | grep -q '"id":1,'
           echo "$OUT" | grep -q '"png"'
+      - name: Lint installer and Homebrew cask
+        run: |
+          sh -n install.sh
+          bash -n scripts/build-helper.sh
+          ruby -c Casks/gesto.rb
       - uses: actions/upload-artifact@v4
         with:
           name: Gesto-dmg
