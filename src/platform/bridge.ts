@@ -200,7 +200,7 @@ async function mockHelper(cmd: string, args: Record<string, any>): Promise<any> 
     case 'openSettings':
       return {};
     case 'accentColor':
-      return { hex: '#FF6A3D' };
+      return { hex: '#FF5A2E' };
     case 'frontmostApp':
       return { bundleId: 'com.apple.Safari', name: 'Safari' };
     case 'runningApps':

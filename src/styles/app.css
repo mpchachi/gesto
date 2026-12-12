@@ -1,8 +1,10 @@
 /* ───────────────────────── tokens ───────────────────────── */
 :root {
-  --accent: #ff6a3d;
-  --brand-a: #ff8a4c;
-  --brand-b: #ff3d6e;
+  --accent: #ff5a2e;
+  --ember: #ff5a2e;
+  --moss: #1f4d3f;
+  --brand-a: #ff5a2e;
+  --brand-b: #ff5a2e;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
   --display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
   --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
@@ -21,8 +23,8 @@
   --sidebar: rgba(236, 236, 240, 0.72);
   --hover: rgba(0, 0, 0, 0.05);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
-  --ob-bg: #fffaf6;
-  --ob-card: #ffffff;
+  --ob-bg: #f8f4ec;
+  --ob-card: #fffdf9;
   color-scheme: light dark;
   font-family: var(--font);
   font-size: 13px;
@@ -44,8 +46,8 @@
     --sidebar: rgba(40, 40, 44, 0.6);
     --hover: rgba(255, 255, 255, 0.06);
     --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
-    --ob-bg: #141416;
-    --ob-card: #1f1f22;
+    --ob-bg: #161311;
+    --ob-card: #211d1a;
   }
 }
 
@@ -797,8 +799,7 @@ body[data-mode='onboarding'] {
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(60% 50% at 100% 0%, color-mix(in srgb, var(--brand-a) 16%, transparent), transparent 70%),
-    radial-gradient(50% 50% at 0% 100%, color-mix(in srgb, var(--brand-b) 10%, transparent), transparent 70%),
+    radial-gradient(55% 45% at 100% 0%, color-mix(in srgb, var(--ember) 12%, transparent), transparent 70%),
     var(--ob-bg);
 }
 .ob-drag {
@@ -851,27 +852,24 @@ body[data-mode='onboarding'] {
 
 .onboarding h1,
 .onboarding h2 {
-  font-family: var(--display);
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
   margin: 0 0 10px;
   line-height: 1.05;
 }
 .onboarding h1 {
-  font-size: 36px;
+  font-size: 42px;
 }
 .onboarding h2 {
-  font-size: 28px;
+  font-size: 32px;
 }
 .onboarding em {
   font-family: var(--serif);
   font-style: italic;
   font-weight: 500;
   letter-spacing: -0.01em;
-  background: linear-gradient(90deg, var(--brand-a), var(--brand-b));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--ember);
   padding-right: 0.06em;
 }
 .lead {
@@ -1139,4 +1137,22 @@ body[data-mode='onboarding'] {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* brand: onboarding primary buttons are ink, the ember is kept for the ring and accents */
+.onboarding .btn.primary {
+  background: #161311;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  .onboarding .btn.primary {
+    background: #f8f4ec;
+    color: #161311;
+  }
+}
+.livecam.demo {
+  background:
+    radial-gradient(90% 80% at 50% 0%, #ffd9c7 0%, transparent 60%),
+    radial-gradient(90% 90% at 50% 100%, #ff5a2e 0%, transparent 70%),
+    #2a1a14;
 }
