@@ -16,8 +16,9 @@ jobs:
         run: |
           mkdir -p build
           swiftc -O -warnings-as-errors helper/main.swift -o build/gesto-helper
+          swiftc -O scripts/e2e/Target.swift -o build/gesto-target
       - name: Insertion, undo, clipboard, Return, tab switching
-        run: bash scripts/e2e/mac-actions.sh build/gesto-helper
+        run: bash scripts/e2e/mac-actions.sh build/gesto-helper build/gesto-target
 
   cpu:
     name: Tracking CPU in WebKit (idle / active)

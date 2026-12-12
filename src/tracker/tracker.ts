@@ -39,10 +39,13 @@ type Landmarker = {
 
 let landmarkerPromise: Promise<{ lm: Landmarker; delegate: 'GPU' | 'CPU' }> | null = null;
 
+/** Where models/ and mediapipe/ are served. App pages live at the root, so './' resolves there. */
+export const assets = { base: '' };
+
 async function loadLandmarker() {
   landmarkerPromise ??= (async () => {
     const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
-    const base = new URL('./', document.baseURI).href;
+    const base = assets.base || new URL('./', document.baseURI).href;
     const fileset = await FilesetResolver.forVisionTasks(`${base}mediapipe`);
     const make = (delegate: 'GPU' | 'CPU') =>
       HandLandmarker.createFromOptions(fileset, {

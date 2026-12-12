@@ -64,8 +64,11 @@ await page.waitForTimeout(4000);
 
 const baseline = await measure(20);
 
+page.on('console', (m) => console.log('[page]', m.text()));
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.evaluate(async () => {
-  const { CameraTracker } = await import('/src/tracker/tracker.ts');
+  const { CameraTracker, assets } = await import('/src/tracker/tracker.ts');
+  assets.base = location.origin + '/';
   const t = new CameraTracker();
   const counts = { frames: 0, hands: 0 };
   t.onFrame = (f) => {
