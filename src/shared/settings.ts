@@ -5,9 +5,8 @@ export interface Settings {
   onboarded: boolean;
   enabled: Record<GestureId, boolean>;
   sensitivity: Record<GestureId, number>;
-  /** hold: dictate while pinching · toggle: pinch to start, pinch again to stop */
+  /** hold: Fn held while pinching · toggle: Fn tapped on each pinch */
   dictationMode: 'hold' | 'toggle';
-  locale: string;
   /** content follows the hand (like a trackpad) */
   naturalSwipe: boolean;
   pauseShortcut: string;
@@ -16,8 +15,6 @@ export interface Settings {
   showOverlay: boolean;
   sounds: boolean;
   cameraId: string | null;
-  /** add a trailing space after dictated text */
-  trailingSpace: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -25,7 +22,6 @@ export const DEFAULTS: Settings = {
   enabled: { pinch: true, thumbsUp: true, swipeTab: true, swipeSpace: true },
   sensitivity: { pinch: 0.5, thumbsUp: 0.5, swipeTab: 0.5, swipeSpace: 0.5 },
   dictationMode: 'hold',
-  locale: (typeof navigator !== 'undefined' && navigator.language) || 'es-ES',
   naturalSwipe: true,
   pauseShortcut: 'Alt+Command+G',
   launchAtLogin: true,
@@ -33,7 +29,6 @@ export const DEFAULTS: Settings = {
   showOverlay: true,
   sounds: true,
   cameraId: null,
-  trailingSpace: true,
 };
 
 const KEY = 'gesto.settings.v1';

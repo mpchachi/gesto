@@ -9,7 +9,7 @@ import type { InvokeArgs } from '@tauri-apps/api/core';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-export type PermissionKind = 'camera' | 'microphone' | 'speech' | 'accessibility';
+export type PermissionKind = 'camera' | 'microphone' | 'accessibility';
 export type PermissionStatus = 'granted' | 'denied' | 'notDetermined' | 'restricted' | 'unknown';
 export type Permissions = Record<PermissionKind, PermissionStatus>;
 
@@ -174,7 +174,6 @@ function mockEmit(event: string, payload: unknown) {
 const mockPerms: Permissions = {
   camera: 'notDetermined',
   microphone: 'notDetermined',
-  speech: 'notDetermined',
   accessibility: 'notDetermined',
 };
 
@@ -182,8 +181,7 @@ function helperEvent(event: string, data: object = {}) {
   mockEmit('helper', { event, ...data });
 }
 
-let mockDictationTimer: number | undefined;
-let mockPartial = '';
+let mockFnDown = false;
 
 async function mockHelper(cmd: string, args: Record<string, any>): Promise<any> {
   await new Promise((r) => setTimeout(r, 40));
@@ -196,7 +194,6 @@ async function mockHelper(cmd: string, args: Record<string, any>): Promise<any> 
       const kind = args.kind as PermissionKind;
       await new Promise((r) => setTimeout(r, 600));
       mockPerms[kind] = 'granted';
-      if (kind === 'microphone') mockPerms.speech = mockPerms.speech === 'granted' ? 'granted' : mockPerms.speech;
       helperEvent('permissions', { ...mockPerms });
       return { kind, status: 'granted' };
     }
@@ -215,45 +212,26 @@ async function mockHelper(cmd: string, args: Record<string, any>): Promise<any> 
         { bundleId: 'com.figma.Desktop', name: 'Figma' },
         { bundleId: 'us.zoom.xos', name: 'zoom.us' },
       ];
-    case 'supportedLocales':
-      return ['ca-ES', 'de-DE', 'en-GB', 'en-US', 'es-ES', 'es-MX', 'fr-FR', 'it-IT', 'pt-BR'];
     case 'symbol':
       throw new Error('no symbols in browser');
     case 'key':
       return {};
-    case 'dictationStart': {
-      const phrase = 'Hola, esto lo he dictado sin tocar el teclado.';
-      const words = phrase.split(' ');
-      let i = 0;
-      mockPartial = '';
-      clearInterval(mockDictationTimer);
-      mockDictationTimer = window.setInterval(() => {
-        helperEvent('level', { value: 0.2 + Math.random() * 0.7 });
-        if (i < words.length && Math.random() < 0.45) {
-          mockPartial = words.slice(0, ++i).join(' ');
-          helperEvent('partial', { text: mockPartial });
-        }
-      }, 90);
-      helperEvent('dictationStarted', { locale: args.locale });
-      return {};
-    }
-    case 'dictationStop': {
-      clearInterval(mockDictationTimer);
-      const text = mockPartial;
-      helperEvent('final', { text });
-      if (args.insert !== false && text) {
-        const el = document.activeElement as HTMLTextAreaElement | HTMLInputElement | null;
-        if (el && 'value' in el) {
-          el.setRangeText(text + ' ', el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, 'end');
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-        }
+    case 'fn':
+    case 'fnTap': {
+      // Simulates the user's dictation tool: it listens while Fn is held and types on release.
+      const releasing = cmd === 'fn' ? args.down === false : mockFnDown;
+      if (cmd === 'fnTap') mockFnDown = !mockFnDown;
+      if (releasing && typeof document !== 'undefined') {
+        setTimeout(() => {
+          const el = document.activeElement as HTMLTextAreaElement | HTMLInputElement | null;
+          if (el && 'value' in el) {
+            el.setRangeText('Hola, esto lo he dictado sin tocar el teclado. ', el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, 'end');
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }, 600);
       }
-      return { text, inserted: !!text };
-    }
-    case 'dictationCancel':
-      clearInterval(mockDictationTimer);
       return {};
-    case 'insertText':
+    }    case 'insertText':
       return { inserted: true };
     default:
       return {};

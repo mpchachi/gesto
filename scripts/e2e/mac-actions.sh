@@ -4,6 +4,7 @@
 #   • the user's clipboard is restored afterwards
 #   • Return (thumbs up) reaches the frontmost app
 #   • ⌘⇧] / ⌘⇧[ (two-finger swipe) trigger "Show Next/Previous Tab"
+#   • the pinch holds / taps Fn for the user's dictation tool
 set -euo pipefail
 HELPER="${1:?path to gesto-helper}"
 TARGET="${2:?path to target app binary}"
@@ -60,6 +61,13 @@ send '{"id":20,"cmd":"key","combo":"cmd+shift+]"}' 1
 [ "$(field nextTab)" = "1" ] && ok "⌘⇧] llega como «Mostrar pestaña siguiente»" || ko "⌘⇧] (nextTab=$(field nextTab))"
 send '{"id":21,"cmd":"key","combo":"cmd+shift+["}' 1
 [ "$(field prevTab)" = "1" ] && ok "⌘⇧[ llega como «Mostrar pestaña anterior»" || ko "⌘⇧[ (prevTab=$(field prevTab))"
+
+# Fn: what a pinch sends to the user's dictation tool
+send '{"id":30,"cmd":"fn","down":true}' 0.6
+send '{"id":31,"cmd":"fn","down":false}' 0.6
+[ "$(field fnDown)" = "1" ] && [ "$(field fnUp)" = "1" ] && ok "pellizco mantenido: Fn llega pulsada y luego suelta" || ko "Fn mantener (down=$(field fnDown) up=$(field fnUp))"
+send '{"id":32,"cmd":"fnTap"}' 0.8
+[ "$(field fnDown)" = "2" ] && [ "$(field fnUp)" = "2" ] && ok "pellizco en modo pulsar: un toque de Fn" || ko "Fn toque (down=$(field fnDown) up=$(field fnUp))"
 
 echo
 echo "Respuestas del helper:"

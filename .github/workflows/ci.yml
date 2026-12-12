@@ -71,7 +71,7 @@ jobs:
           lipo -info "$APP/Contents/MacOS/gesto"
           lipo -info "$APP/Contents/MacOS/gesto-helper"
           codesign --verify --deep --strict --verbose=2 "$APP"
-          plutil -p "$APP/Contents/Info.plist" | grep -E "LSUIElement|NSCameraUsageDescription|NSMicrophoneUsageDescription|NSSpeechRecognitionUsageDescription"
+          plutil -p "$APP/Contents/Info.plist" | grep -E "LSUIElement|NSCameraUsageDescription"
           test -f "$APP/Contents/Resources/../MacOS/gesto-helper"
           ls -la src-tauri/target/universal-apple-darwin/release/bundle/dmg/
       - name: Smoke test the helper

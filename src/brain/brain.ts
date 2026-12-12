@@ -25,8 +25,6 @@ export type ActionKind =
 
 export interface ActionFeedback {
   kind: ActionKind;
-  /** text inserted, for dictation-end */
-  text?: string;
   /** set when the action could not run */
   error?: string;
 }
@@ -35,8 +33,6 @@ export interface BrainCallbacks {
   onFrame?(frame: Frame, state: EngineState, smoothed: Pt[] | null): void;
   onGesture?(e: GestureEvent): void;
   onAction?(a: ActionFeedback): void;
-  onPartial?(text: string): void;
-  onLevel?(level: number): void;
 }
 
 const COMBOS: Partial<Record<ActionKind, string>> = {
@@ -67,8 +63,6 @@ export class Brain {
     this.applySettings(this.s);
     this.unsubs.push(settings.subscribe((s) => this.applySettings(s)));
     this.unsubs.push(onHelper('frontmostApp', (m) => (this.frontmost = m.bundleId ?? '')));
-    this.unsubs.push(onHelper('partial', (m) => this.cb.onPartial?.(m.text ?? '')));
-    this.unsubs.push(onHelper('level', (m) => this.cb.onLevel?.(m.value ?? 0)));
     helper('frontmostApp')
       .then((a) => (this.frontmost = a?.bundleId ?? ''))
       .catch(() => {});
@@ -168,12 +162,17 @@ export class Brain {
     }
   }
 
+  /**
+   * Dictation is delegated to the user's own tool (Wispr Flow, Superwhisper, macOS Dictation…):
+   * hold mode keeps the Fn key down for as long as the pinch lasts; toggle mode taps it.
+   */
   private async startDictation() {
     if (this.mode === 'live' && this.excluded()) return;
     this.dictating = true;
     this.cb.onAction?.({ kind: 'dictation-start' });
     try {
-      await helper('dictationStart', { locale: this.s.locale });
+      if (this.s.dictationMode === 'hold') await helper('fn', { down: true });
+      else await helper('fnTap');
     } catch (err) {
       this.dictating = false;
       this.cb.onAction?.({ kind: 'dictation-cancel', error: (err as Error).message });
@@ -183,31 +182,24 @@ export class Brain {
   private async finishDictation() {
     this.dictating = false;
     try {
-      const r = await helper<{ text: string; inserted?: boolean; reason?: string }>(
-        'dictationStop',
-        { insert: true, space: this.s.trailingSpace },
-        6000,
-      );
-      this.cb.onAction?.({
-        kind: 'dictation-end',
-        text: r?.text ?? '',
-        error: r?.reason === 'accessibility' ? 'accessibility' : undefined,
-      });
+      if (this.s.dictationMode === 'hold') await helper('fn', { down: false });
+      else await helper('fnTap');
+      this.cb.onAction?.({ kind: 'dictation-end' });
     } catch (err) {
-      this.cb.onAction?.({ kind: 'dictation-end', text: '', error: (err as Error).message });
+      this.cb.onAction?.({ kind: 'dictation-end', error: (err as Error).message });
     }
   }
 
   private cancelDictation() {
     this.dictating = false;
-    helper('dictationCancel').catch(() => {});
+    // Never leave Fn stuck down; in toggle mode, a second tap stops the user's tool.
+    helper(this.s.dictationMode === 'hold' ? 'fn' : 'fnTap', this.s.dictationMode === 'hold' ? { down: false } : {}).catch(() => {});
     this.cb.onAction?.({ kind: 'dictation-cancel' });
   }
 }
-
 export const ACTION_LABEL: Record<ActionKind, { text: string; symbol: string }> = {
-  'dictation-start': { text: 'Escuchando…', symbol: 'waveform' },
-  'dictation-end': { text: 'Insertado', symbol: 'text.cursor' },
+  'dictation-start': { text: 'Dictando…', symbol: 'waveform' },
+  'dictation-end': { text: 'Dictado enviado', symbol: 'text.cursor' },
   'dictation-cancel': { text: 'Dictado cancelado', symbol: 'xmark' },
   send: { text: 'Enviado', symbol: 'return' },
   'tab-next': { text: 'Pestaña siguiente', symbol: 'arrow.right.square' },

@@ -1,7 +1,7 @@
 // A tiny native AppKit app used as the "frontmost app" in end-to-end tests.
 // It has a real NSTextView (with undo), a standard Edit menu and Safari-style
-// "Show Next Tab / Show Previous Tab" shortcuts (⌘⇧] / ⌘⇧[). Every change is
-// written to /tmp/gesto-target.json so the test script can assert on it.
+// "Show Next Tab / Show Previous Tab" shortcuts (⌘⇧] / ⌘⇧[). Text, shortcuts and Fn (🌐)
+// presses are written to /tmp/gesto-target.json so the test script can assert on them.
 import AppKit
 
 final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
@@ -9,6 +9,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
   var textView: NSTextView!
   var nextTab = 0
   var prevTab = 0
+  var fnDown = 0
+  var fnUp = 0
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let menu = NSMenu()
@@ -50,6 +52,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(textView)
     NSApp.activate(ignoringOtherApps: true)
+    // Fn arrives as a modifier change (keyCode 63), exactly how dictation apps watch for it.
+    NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] e in
+      if e.keyCode == 63, let self = self {
+        if e.modifierFlags.contains(.function) { self.fnDown += 1 } else { self.fnUp += 1 }
+        self.save()
+      }
+      return e
+    }
     save()
   }
 
@@ -62,6 +72,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
       "text": textView.string,
       "nextTab": nextTab,
       "prevTab": prevTab,
+      "fnDown": fnDown,
+      "fnUp": fnUp,
       "active": NSApp.isActive,
     ]
     if let data = try? JSONSerialization.data(withJSONObject: state) {

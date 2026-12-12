@@ -120,53 +120,38 @@ const SECTIONS: Record<Section, (cleanup: Cleanup) => Node[]> = {
   ],
 
   // ─────────────────────────────── Dictado ───────────────────────────────
-  dictation: (cleanup) => {
-    const lang = h('div', { class: 'lang' }, popup([{ value: S().locale, label: languageName(S().locale) }], S().locale, () => {}));
-    helper<string[]>('supportedLocales')
-      .then((locales) => {
-        const opts = locales.map((l) => ({ value: l, label: languageName(l) })).sort((a, b) => a.label.localeCompare(b.label));
-        // The system locale may not be a dictation locale (\es\ vs \es-ES\): pick the closest one.
-        if (!locales.includes(S().locale)) {
-          const lang2 = S().locale.split(/[-_]/)[0];
-          const best = locales.find((l) => l.replace('_', '-') === S().locale) ?? locales.find((l) => l.startsWith(lang2));
-          if (best) set({ locale: best });
-        }
-        lang.replaceChildren(popup(opts, S().locale, (v) => set({ locale: v })));
-      })
-      .catch(() => {});
-    const status = h('span', {});
-    const refresh = (p: Permissions) =>
-      status.replaceChildren(p.microphone === 'granted' && p.speech === 'granted' ? chip('Listo', 'ok') : chip('Falta permiso', 'warn'));
-    helper<Permissions>('permissions').then(refresh).catch(() => {});
-    cleanup(onHelper('permissions', refresh));
-    return [
-      group(null, [
-        row(
-          'Modo',
-          segmented(
-            [
-              { value: 'hold', label: 'Mantener' },
-              { value: 'toggle', label: 'Alternar' },
-            ],
-            S().dictationMode,
-            (v) => set({ dictationMode: v }),
-          ),
-          { sub: 'Mantener: dictas mientras pellizcas. Alternar: pellizca para empezar y otra vez para terminar.' },
-        ),
-        row('Idioma', lang),
-        row('Espacio después del texto', toggle(S().trailingSpace, (v) => set({ trailingSpace: v }))),
-      ]),
-      group(
-        'Privacidad del dictado',
-        [
-          row('Transcripción en el dispositivo', status, { sub: 'Usa el reconocimiento de voz local de macOS. Si falta el idioma, descárgalo en Teclado › Dictado.' }),
-          row('Idiomas de dictado', button('Abrir Ajustes', () => helper('openSettings', { pane: 'dictation' }))),
-        ],
-        'El texto se inserta de una vez, como un pegado: ⌘Z lo deshace entero y tu portapapeles se restaura al instante.',
+  dictation: () => [
+    h(
+      'div',
+      { class: 'privacy-hero' },
+      icon('keyboard', { size: 30 }),
+      h(
+        'div',
+        {},
+        h('h2', {}, 'Tu dictado, con un pellizco'),
+        h('p', {}, 'Gesto no transcribe nada: pulsa la tecla Fn por ti, y la app de dictado que ya usas hace el resto. Funciona con Wispr Flow, Superwhisper, MacWhisper o el Dictado de macOS.'),
       ),
-    ];
-  },
-
+    ),
+    group(null, [
+      row(
+        'Cómo pulsa Fn',
+        segmented(
+          [
+            { value: 'hold', label: 'Mantener' },
+            { value: 'toggle', label: 'Pulsar' },
+          ],
+          S().dictationMode,
+          (v) => set({ dictationMode: v }),
+        ),
+        { sub: 'Mantener: Fn pulsada mientras dura el pellizco (Wispr Flow, Superwhisper). Pulsar: un toque al empezar y otro al terminar (apps en modo alternar).' },
+      ),
+    ]),
+    group(
+      'Dictado de macOS',
+      [row('Usar 🌐 / Fn como atajo', button('Abrir Teclado › Dictado', () => helper('openSettings', { pane: 'dictation' })), { sub: 'Si no usas otra app: activa Dictado y elige «Pulsar 🌐 dos veces» o «Mantener 🌐».' })],
+      'Gesto nunca escucha tu micrófono.',
+    ),
+  ],
   // ─────────────────────────────── Practicar ───────────────────────────────
   practice: () => {
     const cards = GESTURES.map((g) =>
@@ -246,8 +231,6 @@ const SECTIONS: Record<Section, (cleanup: Cleanup) => Node[]> = {
       perms.replaceChildren(
         r('Cámara', 'camera', 'camera.fill', '#30D158'),
         r('Accesibilidad', 'accessibility', 'accessibility', '#0A84FF'),
-        r('Micrófono', 'microphone', 'mic.fill', '#FF9F0A'),
-        r('Reconocimiento de voz', 'speech', 'waveform', '#FF375F'),
       );
     };
     helper<Permissions>('permissions').then(render).catch(() => {});
@@ -257,7 +240,7 @@ const SECTIONS: Record<Section, (cleanup: Cleanup) => Node[]> = {
         'div',
         { class: 'privacy-hero' },
         icon('lock.shield.fill', { size: 34 }),
-        h('div', {}, h('h2', {}, 'Vídeo 100 % local'), h('p', {}, 'Cada fotograma se analiza en memoria y se descarta al instante. Gesto no guarda imágenes, no tiene servidor y no envía analíticas. Es código abierto: compruébalo.')),
+        h('div', {}, h('h2', {}, 'Vídeo 100 % local'), h('p', {}, 'Cada fotograma se analiza en memoria y se descarta al instante. Gesto no guarda imágenes, no escucha tu micrófono, no tiene servidor y no envía analíticas. Es código abierto: compruébalo.')),
       ),
       h('section', { class: 'group' }, h('h3', { class: 'group-title' }, 'Permisos'), perms),
       group(null, [
@@ -348,16 +331,6 @@ function link(label: string, href: string) {
 
 function sensitivity(id: GestureId) {
   return slider(S().sensitivity[id], (v) => set({ sensitivity: { ...S().sensitivity, [id]: v } }), { min: 'Estricto', max: 'Sensible', label: 'Sensibilidad' });
-}
-
-function languageName(locale: string) {
-  try {
-    const dn = new Intl.DisplayNames(['es'], { type: 'language' });
-    const name = dn.of(locale) ?? locale;
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  } catch {
-    return locale;
-  }
 }
 
 function cameraPicker() {

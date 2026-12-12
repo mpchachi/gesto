@@ -6,10 +6,6 @@
   <true/>
   <key>NSCameraUsageDescription</key>
   <string>Gesto mira tu mano para reconocer gestos. El vídeo se procesa en tu Mac y nunca sale de él.</string>
-  <key>NSMicrophoneUsageDescription</key>
-  <string>Gesto escucha solo mientras pellizcas para dictar.</string>
-  <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Gesto transcribe tu voz en el propio Mac, sin enviarla a ningún servidor.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>Gesto envía atajos de teclado a la app activa cuando haces un gesto.</string>
 </dict>

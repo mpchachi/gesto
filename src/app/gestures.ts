@@ -15,7 +15,7 @@ export const GESTURES: GestureInfo[] = [
     symbol: 'hand.pinch',
     name: 'Pellizca',
     action: 'Dictar',
-    how: 'Junta pulgar e índice y habla. Al soltar, el texto aparece donde está el cursor.',
+    how: 'Junta pulgar e índice y habla: Gesto mantiene Fn pulsada para tu app de dictado (Wispr Flow, Superwhisper, Dictado de macOS).',
     color: '#FF7A45',
   },
   {

@@ -123,7 +123,7 @@ function render() {
         body.append(wave, transcript, hint);
       } else body.append(wave, transcript, recDot(), hint);
       const s = settings.get();
-      hint.textContent = s.dictationMode === 'hold' ? 'Suelta el pellizco para insertar' : 'Pellizca otra vez para terminar';
+      hint.textContent = s.dictationMode === 'hold' ? 'Fn pulsada · suelta el pellizco para terminar' : 'Fn pulsada · pellizca otra vez para terminar';
       break;
     }
     case 'toast':
@@ -171,9 +171,10 @@ const levels: number[] = new Array(40).fill(0);
 let level = 0;
 function drawWave() {
   if (state === 'dictating') {
+    // Gesto does not hear the audio (the user's dictation tool does): an ambient pulse.
+    level = 0.35 + 0.3 * Math.abs(Math.sin(performance.now() / 420));
     levels.push(level);
     levels.shift();
-    level *= 0.86;
     const dpr = devicePixelRatio || 1;
     const W = (wave.width = wave.clientWidth * dpr);
     const H = (wave.height = wave.clientHeight * dpr);
@@ -221,31 +222,24 @@ function onAction(a: ActionFeedback) {
     const msg =
       a.error === 'accessibility'
         ? 'Activa Accesibilidad'
-        : a.error === 'onDeviceUnavailable'
-          ? 'Descarga el idioma de dictado'
-          : a.error === 'speechPermission' || a.error === 'microphonePermission'
-            ? 'Permite micrófono y voz'
-            : 'No se pudo completar';
+        : 'No se pudo completar';
     if (s.sounds) sounds.cancel();
     setAlpha(true);
     showToast(msg, 'exclamationmark.triangle.fill', 'warn', 2200);
-    if (a.error === 'accessibility' || a.error.endsWith('Permission')) void invoke('show_main', { route: 'permissions' });
-    if (a.error === 'onDeviceUnavailable') helper('openSettings', { pane: 'dictation' }).catch(() => {});
+    if (a.error === 'accessibility') void invoke('show_main', { route: 'permissions' });
     return;
   }
   switch (a.kind) {
     case 'dictation-start':
-      transcript.textContent = '';
-      transcript.classList.add('empty');
-      transcript.textContent = 'Habla ahora…';
+      transcript.classList.remove('empty');
+      transcript.textContent = 'Habla: tu app de dictado escucha';
       setAlpha(true);
       setState('dictating');
       if (s.sounds) sounds.listen();
       break;
     case 'dictation-end':
       if (s.sounds) sounds.done();
-      if (a.text) showToast(trimLabel(a.text), 'text.cursor');
-      else showToast('No te he oído', 'waveform', 'warn');
+      showToast(label.text, label.symbol);
       break;
     case 'dictation-cancel':
       if (s.sounds) sounds.cancel();
@@ -256,8 +250,6 @@ function onAction(a: ActionFeedback) {
       showToast(label.text, label.symbol);
   }
 }
-
-const trimLabel = (t: string) => (t.length > 26 ? `“${t.slice(0, 24).trim()}…”` : `“${t}”`);
 
 function updateTray(st: EngineState | null) {
   if (!isTauri) return;
@@ -289,11 +281,6 @@ async function startBrain() {
   brain = new Brain(source, 'live', {
     onFrame: (_f, st) => onFrame(st),
     onAction,
-    onPartial: (t) => {
-      transcript.classList.remove('empty');
-      transcript.textContent = t;
-    },
-    onLevel: (v) => (level = Math.max(level, v)),
   }, !preview);
   try {
     await brain.start();

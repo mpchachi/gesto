@@ -8,7 +8,7 @@ on:
 
 jobs:
   actions:
-    name: Helper vs real apps (TextEdit, Safari)
+    name: Helper vs a real AppKit app
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +17,7 @@ jobs:
           mkdir -p build
           swiftc -O -warnings-as-errors helper/main.swift -o build/gesto-helper
           swiftc -O scripts/e2e/Target.swift -o build/gesto-target
-      - name: Insertion, undo, clipboard, Return, tab switching
+      - name: Insertion, undo, clipboard, Return, tabs, Fn
         run: bash scripts/e2e/mac-actions.sh build/gesto-helper build/gesto-target
 
   cpu:
@@ -45,3 +45,50 @@ jobs:
         with:
           name: bench-cpu
           path: bench-cpu.json
+
+  install:
+    name: Install (curl | sh, Homebrew) and launch
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serve the latest release locally (repo may be private)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p rel
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Gesto_universal.dmg*' --dir rel
+          ls -la rel
+          (cd rel && python3 -m http.server 8765 > /tmp/http.log 2>&1 &)
+          for i in $(seq 1 20); do curl -fsI http://localhost:8765/Gesto_universal.dmg >/dev/null && break; sleep 0.5; done
+      - name: One-line installer (install.sh)
+        run: |
+          GESTO_BASE_URL=http://localhost:8765 GESTO_NO_OPEN=1 sh install.sh
+          test -d /Applications/Gesto.app
+          codesign --verify --deep --strict /Applications/Gesto.app
+          echo "✅ install.sh: Gesto.app en /Applications, firma válida" >> "$GITHUB_STEP_SUMMARY"
+      - name: Launch Gesto.app (menu bar app + native helper)
+        run: |
+          open /Applications/Gesto.app
+          for i in $(seq 1 30); do pgrep -x gesto-helper >/dev/null && break; sleep 1; done
+          pgrep -lx gesto
+          pgrep -lx gesto-helper
+          sleep 5
+          pgrep -x gesto >/dev/null   # still alive after start-up
+          echo "✅ Gesto arranca, sigue vivo y lanza su helper nativo" >> "$GITHUB_STEP_SUMMARY"
+          osascript -e 'quit app "Gesto"' || pkill -x gesto || true
+          sleep 2
+      - name: Homebrew cask
+        run: |
+          rm -rf /Applications/Gesto.app
+          brew tap-new --no-git local/gesto
+          TAP="$(brew --repository)/Library/Taps/local/homebrew-gesto"
+          mkdir -p "$TAP/Casks"
+          sed 's#https://github.com/mpchachi/gesto/releases/latest/download/Gesto_universal.dmg#http://localhost:8765/Gesto_universal.dmg#' Casks/gesto.rb > "$TAP/Casks/gesto.rb"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask local/gesto/gesto
+          test -d /Applications/Gesto.app
+          xattr -p com.apple.quarantine /Applications/Gesto.app 2>/dev/null && { echo "quarantine still set"; exit 1; } || true
+          HOMEBREW_NO_AUTO_UPDATE=1 brew uninstall --cask local/gesto/gesto
+          test ! -d /Applications/Gesto.app
+          echo "✅ Homebrew: instala sin cuarentena y desinstala limpio" >> "$GITHUB_STEP_SUMMARY"

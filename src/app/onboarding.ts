@@ -15,7 +15,7 @@ const STEPS: Step[] = ['welcome', 'permissions', 'calibrate', 'dictate', 'done']
 
 export function onboarding(root: HTMLElement, onFinish: () => void) {
   let step: Step = 'welcome';
-  let perms: Permissions = { camera: 'notDetermined', microphone: 'notDetermined', speech: 'notDetermined', accessibility: 'notDetermined' };
+  let perms: Permissions = { camera: 'notDetermined', microphone: 'notDetermined', accessibility: 'notDetermined' };
   const cleanups: (() => void)[] = [];
   const t0 = performance.now();
 
@@ -97,13 +97,27 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
   }
 
   // ─────────────────────────────── 2 ───────────────────────────────
-  function permCard(kind: 'camera' | 'accessibility' | 'dictation') {
+  function toolCard() {
+    return h(
+      'div',
+      { class: 'perm' },
+      badge('waveform', '#FF9F0A', 34),
+      h(
+        'div',
+        { class: 'perm-text' },
+        h('div', { class: 'perm-title' }, 'Tu app de dictado', h('span', { class: 'optional' }, 'Sin permisos')),
+        h('div', { class: 'perm-why' }, 'Al pellizcar, Gesto pulsa la tecla Fn por ti. Funciona con Wispr Flow, Superwhisper o el Dictado de macOS.'),
+      ),
+      h('div', { class: 'perm-action' }, button('Ajustes de Dictado', () => helper('openSettings', { pane: 'dictation' }), 'secondary')),
+    );
+  }
+
+  function permCard(kind: 'camera' | 'accessibility') {
     const meta = {
       camera: { symbol: 'camera.fill', color: '#30D158', title: 'Cámara', why: 'Para ver tu mano. El vídeo se analiza en tu Mac y nunca se guarda ni se envía.' },
-      accessibility: { symbol: 'accessibility', color: '#0A84FF', title: 'Accesibilidad', why: 'Para escribir el texto dictado y pulsar atajos en la app que estés usando.' },
-      dictation: { symbol: 'mic.fill', color: '#FF9F0A', title: 'Micrófono y voz', why: 'Solo mientras pellizcas. La transcripción se hace en el propio Mac.' },
+      accessibility: { symbol: 'accessibility', color: '#0A84FF', title: 'Accesibilidad', why: 'Para pulsar Fn, Return y los atajos de pestañas en la app que estés usando.' },
     }[kind];
-    const statuses: PermissionKind[] = kind === 'dictation' ? ['microphone', 'speech'] : [kind];
+    const statuses: PermissionKind[] = [kind];
     const granted = statuses.every((k) => perms[k] === 'granted');
     const denied = statuses.some((k) => perms[k] === 'denied' || perms[k] === 'restricted');
     const action = granted
@@ -130,7 +144,7 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
       'div',
       { class: `perm ${granted ? 'granted' : ''}` },
       badge(meta.symbol, meta.color, 34),
-      h('div', { class: 'perm-text' }, h('div', { class: 'perm-title' }, meta.title, kind === 'dictation' ? h('span', { class: 'optional' }, 'Opcional') : null), h('div', { class: 'perm-why' }, meta.why)),
+      h('div', { class: 'perm-text' }, h('div', { class: 'perm-title' }, meta.title), h('div', { class: 'perm-why' }, meta.why)),
       h('div', { class: 'perm-action' }, action),
     );
   }
@@ -141,9 +155,9 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
       h(
         'div',
         { class: 'ob-narrow' },
-        h('h2', {}, 'Tres permisos, ', h('em', {}, 'nada sale de tu Mac.')),
+        h('h2', {}, 'Dos permisos, ', h('em', {}, 'nada sale de tu Mac.')),
         h('p', { class: 'lead' }, 'Gesto funciona sin conexión. No hay cuentas, ni servidores, ni analíticas.'),
-        h('div', { class: 'perms' }, permCard('camera'), permCard('accessibility'), permCard('dictation')),
+        h('div', { class: 'perms' }, permCard('camera'), permCard('accessibility'), toolCard()),
         h(
           'div',
           { class: 'ob-actions end' },
@@ -208,27 +222,32 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
     const area = h('textarea', { class: 'ob-textarea', placeholder: 'Aquí aparecerá lo que digas…', rows: 3 });
     const live = h('div', { class: 'ob-live' });
     const next = button('Siguiente', () => go('done'), 'secondary');
-    const canDictate = perms.microphone === 'granted' && perms.speech === 'granted';
     const session = new PracticeSession({
       onAction: (a) => {
         if (a.kind === 'dictation-start') {
           area.focus();
-          live.textContent = 'Escuchando…';
+          live.textContent = 'Fn pulsada: habla, tu app de dictado escucha…';
           live.classList.add('on');
         }
         if (a.kind === 'dictation-end') {
           live.classList.remove('on');
-          if (a.text) {
-            live.textContent = '';
-            next.className = 'btn primary';
-            next.textContent = '¡Perfecto! Siguiente';
-          } else live.textContent = a.error ? 'Algo falló: revisa los permisos de dictado.' : 'No te he oído. Prueba otra vez.';
+          live.textContent = 'Esperando a tu app de dictado…';
+          // The user's tool types the text into the focused field a moment after Fn is released.
+          const before = area.value;
+          setTimeout(() => {
+            if (area.value.trim() && area.value !== before) {
+              live.textContent = '';
+              next.className = 'btn primary';
+              next.textContent = '¡Perfecto! Siguiente';
+            } else
+              live.textContent = a.error
+                ? 'Falta el permiso de Accesibilidad.'
+                : '¿No ha aparecido texto? Comprueba que tu app de dictado usa la tecla Fn.';
+          }, 2500);
         }
         if (a.kind === 'dictation-cancel') live.classList.remove('on');
       },
-      onPartial: (t) => (live.textContent = t),
-    });
-    void session.start().catch(() => {});
+    });    void session.start().catch(() => {});
     content.replaceChildren(
       h(
         'div',
@@ -238,10 +257,8 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
           'div',
           { class: 'ob-copy' },
           h('h2', {}, 'Tu primer ', h('em', {}, 'dictado.')),
-          h('p', { class: 'lead' }, settings.get().dictationMode === 'hold' ? 'Pellizca y mantén mientras hablas. Suelta para escribir.' : 'Pellizca para empezar a hablar y otra vez para terminar.'),
-          canDictate || !isTauri
-            ? h('div', { class: 'ob-dictation' }, area, live)
-            : h('p', { class: 'note' }, icon('exclamationmark.triangle.fill', { size: 14 }), ' Activa Micrófono y voz para dictar. Puedes hacerlo más tarde en Ajustes.'),
+          h('p', { class: 'lead' }, settings.get().dictationMode === 'hold' ? 'Pellizca y mantén mientras hablas: Gesto mantiene Fn pulsada para tu app de dictado. Suelta para terminar.' : 'Pellizca para pulsar Fn y empezar a dictar; pellizca otra vez para terminar.'),
+          h('div', { class: 'ob-dictation' }, area, live),
           h('div', { class: 'ob-actions' }, button('Atrás', () => go('calibrate'), 'plain'), next),
         ),
       ),

@@ -7,13 +7,13 @@
 //   ← {"id": 1, "ok": true, "result": {...}}
 //   ← {"event": "screenLocked"}                      (unsolicited events)
 //
-// Everything here runs locally. Speech recognition is forced on-device.
+// Everything here runs locally. Dictation itself is left to the user's own tool: a pinch
+// holds the Fn key, which Wispr Flow, Superwhisper or macOS Dictation listen for.
 
 import AppKit
 import ApplicationServices
 import AVFoundation
 import Foundation
-import Speech
 
 // MARK: - IO
 
@@ -55,21 +55,10 @@ func authString(_ s: AVAuthorizationStatus) -> String {
   }
 }
 
-func speechAuthString(_ s: SFSpeechRecognizerAuthorizationStatus) -> String {
-  switch s {
-  case .authorized: return "granted"
-  case .denied: return "denied"
-  case .restricted: return "restricted"
-  case .notDetermined: return "notDetermined"
-  @unknown default: return "unknown"
-  }
-}
-
 func permissions() -> [String: Any] {
   return [
     "camera": authString(AVCaptureDevice.authorizationStatus(for: .video)),
     "microphone": authString(AVCaptureDevice.authorizationStatus(for: .audio)),
-    "speech": speechAuthString(SFSpeechRecognizer.authorizationStatus()),
     "accessibility": AXIsProcessTrusted() ? "granted" : "notDetermined",
   ]
 }
@@ -89,8 +78,6 @@ func requestPermission(_ kind: String, _ done: @escaping (String) -> Void) {
     AVCaptureDevice.requestAccess(for: .video) { ok in done(ok ? "granted" : "denied") }
   case "microphone":
     AVCaptureDevice.requestAccess(for: .audio) { ok in done(ok ? "granted" : "denied") }
-  case "speech":
-    SFSpeechRecognizer.requestAuthorization { s in done(speechAuthString(s)) }
   case "accessibility":
     let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
     let trusted = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
@@ -205,157 +192,18 @@ func insertText(_ text: String, _ done: @escaping ([String: Any]) -> Void) {
   }
 }
 
-// MARK: - Dictation (on-device speech recognition)
+// MARK: - Fn key (hand off dictation to the user's own tool)
 
-final class Dictation {
-  private let engine = AVAudioEngine()
-  private var request: SFSpeechAudioBufferRecognitionRequest?
-  private var task: SFSpeechRecognitionTask?
-  private var recognizer: SFSpeechRecognizer?
-  private var latest = ""
-  private var finishing: (([String: Any]) -> Void)?
-  private(set) var running = false
-
-  func start(locale: String) -> String? {
-    if running { return nil }
-    guard SFSpeechRecognizer.authorizationStatus() == .authorized else { return "speechPermission" }
-    guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return "microphonePermission" }
-    guard let rec = SFSpeechRecognizer(locale: Locale(identifier: locale)) ?? SFSpeechRecognizer() else {
-      return "unsupportedLocale"
-    }
-    guard rec.supportsOnDeviceRecognition else { return "onDeviceUnavailable" }
-    recognizer = rec
-    let req = SFSpeechAudioBufferRecognitionRequest()
-    req.shouldReportPartialResults = true
-    req.requiresOnDeviceRecognition = true
-    if #available(macOS 13, *) { req.addsPunctuation = true }
-    request = req
-    latest = ""
-
-    let input = engine.inputNode
-    let format = input.outputFormat(forBus: 0)
-    input.removeTap(onBus: 0)
-    input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-      self?.request?.append(buffer)
-      // Rough level meter for the overlay waveform.
-      guard let ch = buffer.floatChannelData?[0] else { return }
-      let n = Int(buffer.frameLength)
-      if n == 0 { return }
-      var sum: Float = 0
-      var i = 0
-      while i < n {
-        sum += ch[i] * ch[i]
-        i += 4
-      }
-      let rms = sqrt(sum / Float(max(1, n / 4)))
-      event("level", ["value": Double(min(1, rms * 12))])
-    }
-    engine.prepare()
-    do {
-      try engine.start()
-    } catch {
-      input.removeTap(onBus: 0)
-      return "audioEngine"
-    }
-    running = true
-    task = rec.recognitionTask(with: req) { [weak self] result, error in
-      guard let self = self else { return }
-      if let r = result {
-        self.latest = r.bestTranscription.formattedString
-        if r.isFinal {
-          self.complete()
-        } else {
-          event("partial", ["text": self.latest])
-        }
-      }
-      if error != nil { self.complete() }
-    }
-    event("dictationStarted", ["locale": rec.locale.identifier])
-    return nil
-  }
-
-  private func stopAudio() {
-    if engine.isRunning { engine.stop() }
-    engine.inputNode.removeTap(onBus: 0)
-  }
-
-  /// Stops listening and delivers the final transcript.
-  func stop(_ done: @escaping ([String: Any]) -> Void) {
-    guard running else {
-      done(["text": ""])
-      return
-    }
-    finishing = done
-    stopAudio()
-    request?.endAudio()
-    // Safety net in case the recognizer never sends a final result.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.complete() }
-  }
-
-  func cancel() {
-    stopAudio()
-    task?.cancel()
-    finishing = nil
-    reset()
-  }
-
-  private func complete() {
-    DispatchQueue.main.async {
-      guard self.running else { return }
-      let text = self.latest.trimmingCharacters(in: .whitespacesAndNewlines)
-      let cb = self.finishing
-      self.stopAudio()
-      self.task?.cancel()
-      self.reset()
-      event("final", ["text": text])
-      cb?(["text": text])
-    }
-  }
-
-  private func reset() {
-    running = false
-    request = nil
-    task = nil
-    finishing = nil
-  }
+/// Presses or releases the Fn / 🌐 key. Dictation tools (Wispr Flow, Superwhisper, macOS
+/// Dictation…) listen for it as a modifier change, so it is posted as a flagsChanged event.
+func postFn(_ down: Bool) -> Bool {
+  let src = CGEventSource(stateID: .hidSystemState)
+  guard let e = CGEvent(keyboardEventSource: src, virtualKey: 63, keyDown: down) else { return false }
+  e.type = .flagsChanged
+  e.flags = down ? .maskSecondaryFn : []
+  e.post(tap: .cghidEventTap)
+  return true
 }
-
-let dictation = Dictation()
-
-// Diagnostics / tests: transcribe an audio file with the same on-device recognizer.
-var fileTask: SFSpeechRecognitionTask?
-
-func transcribeFile(_ path: String, _ locale: String, _ done: @escaping ([String: Any]) -> Void) {
-  func run() {
-    guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
-      return done(["error": "speechPermission", "auth": speechAuthString(SFSpeechRecognizer.authorizationStatus())])
-    }
-    guard let rec = SFSpeechRecognizer(locale: Locale(identifier: locale)) else {
-      return done(["error": "unsupportedLocale"])
-    }
-    let onDevice = rec.supportsOnDeviceRecognition
-    let req = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: path))
-    req.requiresOnDeviceRecognition = onDevice
-    req.shouldReportPartialResults = false
-    var finished = false
-    fileTask = rec.recognitionTask(with: req) { result, error in
-      if finished { return }
-      if let r = result, r.isFinal {
-        finished = true
-        done(["text": r.bestTranscription.formattedString, "onDevice": onDevice])
-      } else if let e = error {
-        finished = true
-        done(["error": e.localizedDescription, "onDevice": onDevice])
-      }
-    }
-  }
-  if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
-    SFSpeechRecognizer.requestAuthorization { _ in DispatchQueue.main.async { run() } }
-  } else {
-    run()
-  }
-}
-
 // MARK: - SF Symbols
 
 /// Renders an SF Symbol to a PNG (black on transparent), used by the web UI as a CSS mask so it
@@ -466,27 +314,16 @@ func handle(_ msg: [String: Any]) {
     insertText(text) { r in reply(id, r) }
   case "focusedElement":
     reply(id, focusedElementInfo())
-  case "dictationStart":
-    let locale = msg["locale"] as? String ?? Locale.current.identifier
-    if let err = dictation.start(locale: locale) { fail(id, err) } else { reply(id) }
-  case "dictationStop":
-    let insert = msg["insert"] as? Bool ?? true
-    let space = msg["space"] as? Bool ?? true
-    dictation.stop { r in
-      let text = r["text"] as? String ?? ""
-      if insert && !text.isEmpty {
-        insertText(space ? text + " " : text) { ins in
-          var out = ins
-          out["text"] = text
-          reply(id, out)
-        }
-      } else {
-        reply(id, ["text": text, "inserted": false])
-      }
+  case "fn":
+    guard AXIsProcessTrusted() else { return fail(id, "accessibility") }
+    let down = msg["down"] as? Bool ?? true
+    postFn(down) ? reply(id) : fail(id, "fn")
+  case "fnTap":
+    guard AXIsProcessTrusted() else { return fail(id, "accessibility") }
+    _ = postFn(true)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+      postFn(false) ? reply(id) : fail(id, "fn")
     }
-  case "dictationCancel":
-    dictation.cancel()
-    reply(id)
   case "symbol":
     let name = msg["name"] as? String ?? ""
     let size = msg["size"] as? Double ?? 32
@@ -498,13 +335,6 @@ func handle(_ msg: [String: Any]) {
     reply(id, frontmostApp())
   case "runningApps":
     reply(id, runningApps())
-  case "transcribeFile":
-    let path = msg["path"] as? String ?? ""
-    let locale = msg["locale"] as? String ?? "en-US"
-    transcribeFile(path, locale) { r in reply(id, r) }
-  case "supportedLocales":
-    let locales = SFSpeechRecognizer.supportedLocales().map { $0.identifier }.sorted()
-    reply(id, locales)
   default:
     fail(id, "unknownCommand")
   }
