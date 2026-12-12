@@ -224,7 +224,8 @@ fn overlay_alpha(app: AppHandle, alpha: f64) {
         let win = w.clone();
         let _ = app.run_on_main_thread(move || {
             if let Ok(ns) = win.ns_window() {
-                mac::set_alpha(ns, alpha);
+                // Never exactly 0: a fully transparent window can be treated as hidden.
+                mac::set_alpha(ns, alpha.max(0.01));
             }
         });
     }
@@ -296,8 +297,11 @@ pub fn run() {
             if let Some(overlay) = app.get_webview_window("overlay") {
                 let _ = overlay.set_ignore_cursor_events(true);
                 #[cfg(target_os = "macos")]
-                if let Ok(ns) = overlay.ns_window() {
-                    mac::configure_overlay(ns);
+                {
+                    if let Ok(ns) = overlay.ns_window() {
+                        mac::configure_overlay(ns);
+                    }
+                    let _ = overlay.with_webview(|wv| mac::keep_webview_awake(wv.inner()));
                 }
             }
 

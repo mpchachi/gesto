@@ -105,3 +105,19 @@ pub fn set_alpha(ns_window: *mut c_void, alpha: f64) {
         }
     }
 }
+/// WebKit pauses rendering and throttles timers of web views whose window it considers
+/// occluded. The overlay must keep tracking while the island is invisible, so opt out.
+pub fn keep_webview_awake(wk_webview: *mut c_void) {
+    let view = wk_webview as *mut AnyObject;
+    if view.is_null() {
+        return;
+    }
+    // SAFETY: `view` is the WKWebView Tauri created; called on the main thread. The selector
+    // is SPI, so check that it exists before sending it.
+    unsafe {
+        let ok: bool = msg_send![view, respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)];
+        if ok {
+            let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: false];
+        }
+    }
+}
