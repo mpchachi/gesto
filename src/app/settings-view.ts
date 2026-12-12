@@ -336,7 +336,7 @@ const SECTIONS: Record<Section, (cleanup: Cleanup) => Node[]> = {
 // ─────────────────────────────── helpers ───────────────────────────────
 
 const POSE_ES: Record<string, string> = { none: '—', open: 'Mano abierta', two: 'Dos dedos', fist: 'Puño', point: 'Señalar', thumbsUp: 'Pulgar arriba', pinch: 'Pellizco', other: 'Otra' };
-const MODE_ES: Record<string, string> = { active: 'Activo · 30 fps', idle: 'Reposo · 4 fps', off: 'Apagado' };
+const MODE_ES: Record<string, string> = { active: 'Activo · 30 fps', idle: 'Reposo · solo si hay movimiento', off: 'Apagado' };
 
 function stat(label: string, value: string) {
   return h('div', { class: 'stat' }, h('div', { class: 'stat-v' }, value), h('div', { class: 'stat-l' }, label));

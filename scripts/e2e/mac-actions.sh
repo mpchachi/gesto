@@ -28,9 +28,9 @@ send() { echo "$1" >&3; sleep "${2:-1}"; }
 trap 'exec 3>&-; kill $HPID $TPID 2>/dev/null || true' EXIT
 sleep 1
 grep -q '"event":"ready"' /tmp/gesto-out && ok "helper listo" || ko "helper listo"
-grep -o '"accessibility":"[a-zA-Z]*"' /tmp/gesto-out | head -1
-send '{"id":1,"cmd":"frontmostApp"}' 0.5
-grep '"id":1,' /tmp/gesto-out | cut -c1-160
+grep -o '"accessibility":"[a-zA-Z]*"' /tmp/gesto-out | head -1 || true
+send '{"id":1,"cmd":"frontmostApp"}' 1
+grep '"id":1,' /tmp/gesto-out | cut -c1-160 || true
 
 # insertion + clipboard restore
 printf 'ORIGINAL-CLIPBOARD' | pbcopy

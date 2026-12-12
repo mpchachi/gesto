@@ -2,7 +2,9 @@
  * Camera → MediaPipe Hands → Frame stream, with an adaptive duty cycle:
  *
  *   • hand visible        → every camera frame (≈30 fps)
- *   • no hand for 1.5 s   → camera drops to 10 fps and we sample 4 times per second
+ *   • no hand for 1.5 s   → camera drops to 10 fps; 4 times per second a 32×18 thumbnail is
+ *                           diffed against the previous one, and MediaPipe only runs when
+ *                           something moved (or every 2 s as a heartbeat)
  *
  * The camera (and its green LED) is only on between start() and stop().
  * Models and WASM are bundled with the app: nothing is fetched from the network.
@@ -11,6 +13,8 @@ import type { Frame, Pt } from '../engine/types';
 
 export interface TrackerStats {
   fps: number;
+  /** total MediaPipe inferences run so far */
+  inferences: number;
   inferenceMs: number;
   mode: 'active' | 'idle' | 'off';
   delegate: 'GPU' | 'CPU' | 'demo' | '—';
@@ -28,9 +32,43 @@ export interface FrameSource {
 
 const IDLE_AFTER_MS = 1500;
 const IDLE_INTERVAL_MS = 250;
+const HEARTBEAT_MS = 2000;
+/** with motion but no hand (someone at the desk), look for a hand at most this often */
+const IDLE_DETECT_MS = 500;
+
+/** Cheap motion detector on a tiny grayscale thumbnail. */
+class MotionGate {
+  private canvas = document.createElement('canvas');
+  private ctx: CanvasRenderingContext2D;
+  private prev: Uint8ClampedArray | null = null;
+  constructor(private w = 32, private h = 18) {
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
+  }
+  /** true when enough of the image changed since the last call */
+  moved(v: HTMLVideoElement): boolean {
+    this.ctx.drawImage(v, 0, 0, this.w, this.h);
+    const d = this.ctx.getImageData(0, 0, this.w, this.h).data;
+    const prev = this.prev;
+    this.prev = d;
+    if (!prev) return true;
+    let changed = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+      const b = prev[i] * 0.3 + prev[i + 1] * 0.59 + prev[i + 2] * 0.11;
+      if (Math.abs(a - b) > 14) changed++;
+    }
+    // >2 % of the thumbnail: sensor noise stays well below, a hand entering is far above
+    return changed / (this.w * this.h) > 0.02;
+  }
+  reset() {
+    this.prev = null;
+  }
+}
 
 type Landmarker = {
-  detectForVideo(v: HTMLVideoElement, t: number): {
+  detectForVideo(v: HTMLVideoElement | HTMLCanvasElement, t: number): {
     landmarks: { x: number; y: number; z: number }[][];
     handedness?: { score: number }[][];
   };
@@ -79,6 +117,9 @@ export class CameraTracker implements FrameSource {
   private inference = 0;
   private alive = false;
   private lastVideoTime = -1;
+  private lastHeavy = 0;
+  private inferences = 0;
+  private gate: MotionGate | null = null;
 
   constructor(private deviceId: string | null = null) {}
 
@@ -139,7 +180,7 @@ export class CameraTracker implements FrameSource {
   stats(): TrackerStats {
     const now = performance.now();
     this.frameTimes = this.frameTimes.filter((t) => now - t < 1000);
-    return { fps: this.frameTimes.length, inferenceMs: this.inference, mode: this.mode, delegate: this.delegate };
+    return { fps: this.frameTimes.length, inferences: this.inferences, inferenceMs: this.inference, mode: this.mode, delegate: this.delegate };
   }
 
   private setMode(mode: 'active' | 'idle') {
@@ -148,6 +189,19 @@ export class CameraTracker implements FrameSource {
     const track = this.stream?.getVideoTracks()[0];
     // Lower the sensor frame rate while nobody is there: less USB/ISP work, less power.
     track?.applyConstraints({ frameRate: mode === 'idle' ? 10 : 30 }).catch(() => {});
+  }
+
+  private smallCanvas: HTMLCanvasElement | null = null;
+  private small(v: HTMLVideoElement): HTMLCanvasElement {
+    const c = (this.smallCanvas ??= document.createElement('canvas'));
+    const w = 320;
+    const h = Math.round((w * (v.videoHeight || 9)) / (v.videoWidth || 16));
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+    c.getContext('2d')!.drawImage(v, 0, 0, w, h);
+    return c;
   }
 
   private loop = () => {
@@ -161,10 +215,23 @@ export class CameraTracker implements FrameSource {
     if (due && v.readyState >= 2 && v.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = v.currentTime;
       this.lastProcess = now;
+      if (idle) {
+        this.gate ??= new MotionGate();
+        const moved = this.gate.moved(v);
+        if ((!moved && now - this.lastHeavy < HEARTBEAT_MS) || now - this.lastHeavy < IDLE_DETECT_MS) {
+          this.onFrame?.({ t: now, hand: null });
+          this.timer = window.setTimeout(this.loop, IDLE_INTERVAL_MS);
+          return;
+        }
+      } else this.gate?.reset();
+      this.lastHeavy = now;
+      this.inferences++;
       const t0 = performance.now();
       let res;
       try {
-        res = this.lm.detectForVideo(v, now);
+        // While idle, detect on a small copy: the palm detector downsamples anyway, and a
+        // smaller upload is cheaper. Landmarks are normalized, so they map back unchanged.
+        res = this.lm.detectForVideo(idle ? this.small(v) : v, now);
       } catch {
         res = { landmarks: [] };
       }
@@ -175,12 +242,9 @@ export class CameraTracker implements FrameSource {
       const aspect = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
       this.onFrame?.({ t: now, hand: hand ?? null, score: res.handedness?.[0]?.[0]?.score ?? 1, aspect });
     }
-    const vfc = (v as any).requestVideoFrameCallback;
-    if (!idle && typeof vfc === 'function') {
-      vfc.call(v, () => this.loop());
-    } else {
-      this.timer = window.setTimeout(this.loop, idle ? IDLE_INTERVAL_MS : 16);
-    }
+    // A plain timer, not requestVideoFrameCallback: the <video> is never attached to the DOM and
+    // engines stop firing frame callbacks for unrendered videos after the first frame.
+    this.timer = window.setTimeout(this.loop, idle ? IDLE_INTERVAL_MS : 1000 / 30);
   };
 }
 
@@ -231,6 +295,6 @@ export class DemoSource implements FrameSource {
   }
 
   stats(): TrackerStats {
-    return { fps: 30, inferenceMs: 0, mode: this.alive ? 'active' : 'off', delegate: 'demo' };
+    return { fps: 30, inferences: 0, inferenceMs: 0, mode: this.alive ? 'active' : 'off', delegate: 'demo' };
   }
 }

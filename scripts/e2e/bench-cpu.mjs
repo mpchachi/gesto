@@ -52,6 +52,18 @@ await page.addInitScript(() => {
     const draw = () => {
       g.fillStyle = '#8a7a6a';
       g.fillRect(0, 0, 640, 360);
+      if (window.__scene === 'person') {
+        // someone at the desk, moving, no hand in view
+        const t = performance.now() / 1000;
+        const x = 320 + Math.sin(t * 0.9) * 40;
+        const y = 190 + Math.sin(t * 1.7) * 10;
+        g.fillStyle = '#c99a7d';
+        g.beginPath();
+        g.ellipse(x, y, 70, 95, Math.sin(t) * 0.1, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#3a3030';
+        g.fillRect(x - 160, y + 95, 320, 80);
+      }
       if (window.__scene === 'hand' && ready) g.drawImage(img, 150, 0, 340, 360);
       setTimeout(draw, 33);
     };
@@ -88,6 +100,12 @@ const s0 = await page.evaluate(() => ({ ...window.__counts, stats: window.__t.st
 const idle = await measure(IDLE_S);
 const s1 = await page.evaluate(() => ({ ...window.__counts, stats: window.__t.stats() }));
 
+await page.evaluate(() => (window.__scene = 'person'));
+await page.waitForTimeout(2000);
+const p0 = await page.evaluate(() => ({ ...window.__counts, stats: window.__t.stats() }));
+const person = await measure(Number(process.env.PERSON_S ?? 30));
+const p1 = await page.evaluate(() => ({ ...window.__counts, stats: window.__t.stats() }));
+
 await page.evaluate(() => (window.__scene = 'hand'));
 await page.waitForTimeout(3000);
 const s2 = await page.evaluate(() => ({ ...window.__counts, stats: window.__t.stats() }));
@@ -104,14 +122,23 @@ const result = {
     totalPct: +idle.toFixed(2),
     trackerPct: +(idle - baseline).toFixed(2),
     framesPerSecond: +((s1.frames - s0.frames) / IDLE_S).toFixed(2),
+    inferencesPerSecond: +((s1.stats.inferences - s0.stats.inferences) / IDLE_S).toFixed(2),
     handsDetected: s1.hands - s0.hands,
     mode: s1.stats.mode,
     delegate: s1.stats.delegate,
+  },
+  person: {
+    totalPct: +person.toFixed(2),
+    trackerPct: +(person - baseline).toFixed(2),
+    inferencesPerSecond: +((p1.stats.inferences - p0.stats.inferences) / Number(process.env.PERSON_S ?? 30)).toFixed(2),
+    handsDetected: p1.hands - p0.hands,
+    mode: p1.stats.mode,
   },
   active: {
     totalPct: +active.toFixed(2),
     trackerPct: +(active - baseline).toFixed(2),
     framesPerSecond: +((s3.frames - s2.frames) / ACTIVE_S).toFixed(2),
+    inferencesPerSecond: +((s3.stats.inferences - s2.stats.inferences) / ACTIVE_S).toFixed(2),
     handRatio: +((s3.hands - s2.hands) / Math.max(1, s3.frames - s2.frames)).toFixed(2),
     inferenceMs: +s3.stats.inferenceMs.toFixed(1),
     mode: s3.stats.mode,
@@ -127,6 +154,7 @@ if (process.env.GITHUB_STEP_SUMMARY) {
       `| | CPU (% de un núcleo) | fps procesados | detalles |\n|---|---|---|---|\n` +
       `| Navegador sin Gesto | ${result.baselinePct} | — | — |\n` +
       `| **Reposo (sin mano)** | **${result.idle.trackerPct}** | ${result.idle.framesPerSecond} | modo ${result.idle.mode}, ${result.idle.delegate} |\n` +
+      `| Reposo con alguien moviéndose (sin mano) | ${result.person.trackerPct} | ${result.person.inferencesPerSecond} inferencias/s | modo ${result.person.mode} |\n` +
       `| Activo (mano) | ${result.active.trackerPct} | ${result.active.framesPerSecond} | inferencia ${result.active.inferenceMs} ms, mano en ${result.active.handRatio * 100}% |\n`,
   );
 }
