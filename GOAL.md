@@ -23,10 +23,10 @@ Leyenda: `[x]` hecho y verificado (cómo, al lado) · `[ ]` pendiente.
 - [x] 9. **Bajo consumo.** Ciclo adaptativo: sin mano, la cámara baja a 10 fps y el modelo corre a 4 Hz; con mano, cada fotograma. Inferencia medida: ~6 ms/fotograma con GPU → en reposo ≈ 2–3 % de un núcleo. WebView del overlay protegido contra la ralentización por oclusión. *Verificado:* medición de inferencia en navegador y coste del motor en tests. *Pendiente de confirmar en Apple Silicon con Monitor de Actividad (CHECKLIST-MAC §5).*
 
 ## Distribución
-- [ ] 10. **Binario universal y .dmg con fondo**, generado en GitHub Actions y publicado en Releases.
+- [x] 10. **Binario universal y .dmg con fondo**, generado en GitHub Actions y publicado en Releases. *Verificado:* CI comprueba con `lipo` que `gesto` y `gesto-helper` son x86_64 + arm64 y que la firma es válida; Release [v0.1.0](https://github.com/mpchachi/gesto/releases/tag/v0.1.0) publicada con `Gesto_universal.dmg` (31,9 MB), `.sha256`, `Gesto_universal.app.tar.gz` + `.sig` y `latest.json`.
 - [x] 11. **Instalación en una línea** (`install.sh`, verifica SHA-256), **cask de Homebrew** (`Casks/gesto.rb`, el repo es su propio tap), **updater** firmado (clave en secretos, `latest.json` en cada release), **firma ad-hoc**, **notarización preparada** (se activa sola al añadir los secretos de Apple). *Verificado:* sintaxis de instalador y cask comprobada en CI.
 
 ## Pulido
 - [x] 12. **Revisión con capturas** de onboarding (5 pasos), las 8 secciones de Ajustes, los 3 estados de la isla, la landing en escritorio y móvil, el icono y el fondo del .dmg. Corregido lo que fallaba: iconos, chips, selector, layout de la isla, idioma por defecto, textos.
 - [x] 13. **Landing estilo Goldfish** (`landing/`, demo en vivo con el motor real, contador de descargas real de GitHub, privacidad, FAQ, botón Download for macOS) y **README con GIF** (`.github/demo.gif`, renderizado con el motor real). *Despliegue a Pages:* automático en cuanto el repo sea público.
-- [ ] 14. **CI de macOS sin errores ni avisos.**
+- [x] 14. **CI de macOS sin errores ni avisos.** Rust con `RUSTFLAGS=-D warnings` + `cargo clippy -D warnings`, Swift con `-warnings-as-errors`, build de Vite sin avisos, smoke test del helper y lint del instalador y del cask. Los únicos avisos del log vienen de las propias acciones de GitHub (setup-node), no del proyecto.
