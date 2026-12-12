@@ -13,6 +13,11 @@ export interface Frame {
   hand: Pt[] | null;
   /** Detection confidence 0..1 (handedness score). */
   score?: number;
+  /**
+   * Image width / height. MediaPipe normalizes x by width and y by height, so on a 16:9
+   * camera raw distances and angles are skewed; the engine rescales x by this. Default 1.
+   */
+  aspect?: number;
 }
 
 export type GestureId = 'pinch' | 'thumbsUp' | 'swipeTab' | 'swipeSpace';

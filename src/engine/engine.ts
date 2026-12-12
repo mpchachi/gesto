@@ -126,7 +126,9 @@ export class GestureEngine {
     }
     this.lastSeen = t;
 
-    const raw = this.config.mirror ? frame.hand!.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z })) : frame.hand!;
+    // Square pixels: rescale x by the aspect ratio, and mirror for the user's point of view.
+    const k = frame.aspect ?? 1;
+    const raw = frame.hand!.map((p) => ({ x: (this.config.mirror ? 1 - p.x : p.x) * k, y: p.y, z: p.z }));
     const hand = this.filter.apply(raw, t);
     const f = computeFeatures(hand);
     const pose = classifyPose(f);

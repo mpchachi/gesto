@@ -169,7 +169,8 @@ export class CameraTracker implements FrameSource {
       this.frameTimes.push(now);
       const hand = res.landmarks?.[0] as Pt[] | undefined;
       if (hand) this.lastHand = now;
-      this.onFrame?.({ t: now, hand: hand ?? null, score: res.handedness?.[0]?.[0]?.score ?? 1 });
+      const aspect = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
+      this.onFrame?.({ t: now, hand: hand ?? null, score: res.handedness?.[0]?.[0]?.score ?? 1, aspect });
     }
     const vfc = (v as any).requestVideoFrameCallback;
     if (!idle && typeof vfc === 'function') {
