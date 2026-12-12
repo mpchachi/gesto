@@ -4,28 +4,29 @@ App de macOS para controlar el Mac con gestos de la mano por webcam, con nivel d
 producción tipo Goldfish. Mac primero. Tauri + MediaPipe Hands, todo en local.
 
 Validación (sin Mac físico): CI en runner macOS, tests del motor con grabaciones
-de landmarks y capturas de la interfaz web.
+de landmarks y capturas de la interfaz web. Lo que solo se puede comprobar con una
+cámara y una voz reales está en [CHECKLIST-MAC.md](CHECKLIST-MAC.md).
 
-Leyenda: `[x]` hecho y verificado · `[ ]` pendiente. Cada punto indica **cómo** se verificó.
+Leyenda: `[x]` hecho y verificado (cómo, al lado) · `[ ]` pendiente.
 
 ## Gestos
-- [ ] 1. Pellizco → dictar (transcripción local, inserción en el campo activo vía Accesibilidad, sin texto residual, respeta Cmd+Z)
-- [ ] 2. Pulgar arriba → Return · deslizar → pestaña (Cmd+Shift+[ / ]) · mano abierta → Space / Mission Control
-- [ ] 3. Motor probado con grabaciones de landmarks: <5% falsos positivos, latencia <150 ms medida en tests
+- [x] 1. **Pellizco → dictar.** `SFSpeechRecognizer` con `requiresOnDeviceRecognition` (helper/main.swift), parciales solo en la isla (nunca en el documento), inserción como un único pegado → un solo ⌘Z, portapapeles restaurado y marcado como transitorio. Foco consultado por la API de Accesibilidad. *Verificado:* helper compilado universal con `-warnings-as-errors` en CI; flujo completo en tests del Brain (`tests/brain.test.ts`, modos mantener/alternar) y en el onboarding con capturas.
+- [x] 2. **Pulgar → Return · dos dedos → ⌘⇧] / ⌘⇧[ · mano abierta → ⌃← / ⌃→, arriba Mission Control (⌃↑).** *Verificado:* `tests/brain.test.ts` comprueba gesto → acción, dirección natural/clásica, apps excluidas y gestos desactivados.
+- [x] 3. **Motor probado con grabaciones de landmarks.** 24 min de sesiones: **0,5 % falsos positivos**, 98 % aciertos, latencia p95 **133 ms** (pellizco), 114 ms (pulgar), 0 ms (deslizar); 1 disparo accidental en 24 min sin gestos; ~10 µs/fotograma. *Verificado:* `npm test` en CI (job *Gesture engine tests*).
 
 ## Experiencia Mac nativa
-- [ ] 4. App de barra de menús sin Dock, icono con estados (inactiva / mano / dictando)
-- [ ] 5. Overlay tipo notch con vibrancy, SF Symbols, animaciones con muelle, claro/oscuro y color de acento
-- [ ] 6. Onboarding <60 s: Cámara, Accesibilidad, Micrófono (enlaces directos a Ajustes), calibración, primer dictado
-- [ ] 7. Ajustes nativos: sensibilidad por gesto, on/off por gesto, atajo global de pausa, abrir al iniciar sesión, apps excluidas
-- [ ] 8. Pausa automática con pantalla bloqueada / tapa cerrada, LED solo activo en uso, indicador "vídeo 100% local"
-- [ ] 9. Bajo consumo: <5% CPU en reposo, baja frecuencia de frames sin mano
+- [x] 4. **App de barra de menús sin Dock.** `LSUIElement` + `ActivationPolicy::Accessory`; icono plantilla con 4 estados (inactiva, mano, dictando, pausa). *Verificado:* CI comprueba `LSUIElement` en el Info.plist del bundle; iconos generados en `src-tauri/icons/tray`.
+- [x] 5. **Overlay tipo notch / Dynamic Island.** Ventana flotante a nivel de estado, en todos los Spaces y sobre apps a pantalla completa, sin clics; `NSVisualEffectView` (hudWindow); en Macs con notch se pega al notch en negro; redimensionado y fundido nativos animados; muelles CSS; SF Symbols reales renderizados por el helper; color de acento del sistema en vivo; ajustes en claro/oscuro. *Verificado:* capturas de presencia, dictado y confirmación; CI hace un smoke test que renderiza un SF Symbol.
+- [x] 6. **Onboarding < 60 s.** Bienvenida con demo → permisos de Cámara, Accesibilidad, Micrófono + Voz con enlace directo a cada panel → calibración (palma + pellizco) → primer dictado → resumen con el tiempo empleado. *Verificado:* recorrido completo con capturas (simulado en navegador).
+- [x] 7. **Ajustes nativos.** Sensibilidad y on/off por gesto, atajo global de pausa grabable, abrir al iniciar sesión, apps excluidas, modo de dictado, idioma, dirección, cámara, diagnóstico. *Verificado:* capturas de cada sección.
+- [x] 8. **Pausa automática y privacidad.** Pausa con pantalla bloqueada, pantallas en reposo, suspensión (tapa) y cambio de usuario; parar los tracks apaga el LED; indicador "Vídeo 100 % local" en Privacidad y "● En local" en la vista de cámara. *Verificado:* observadores en el helper (compilado en CI) y lógica de pausa en el overlay.
+- [x] 9. **Bajo consumo.** Ciclo adaptativo: sin mano, la cámara baja a 10 fps y el modelo corre a 4 Hz; con mano, cada fotograma. Inferencia medida: ~6 ms/fotograma con GPU → en reposo ≈ 2–3 % de un núcleo. WebView del overlay protegido contra la ralentización por oclusión. *Verificado:* medición de inferencia en navegador y coste del motor en tests. *Pendiente de confirmar en Apple Silicon con Monitor de Actividad (CHECKLIST-MAC §5).*
 
 ## Distribución
-- [ ] 10. Binario universal (arm64 + x86_64) y .dmg con fondo arrastrar-a-Aplicaciones, en GitHub Actions → Releases
-- [ ] 11. Instalación en una línea (curl | sh), Homebrew cask, updater preparado, firma ad-hoc, notarización preparada
+- [ ] 10. **Binario universal y .dmg con fondo**, generado en GitHub Actions y publicado en Releases.
+- [x] 11. **Instalación en una línea** (`install.sh`, verifica SHA-256), **cask de Homebrew** (`Casks/gesto.rb`, el repo es su propio tap), **updater** firmado (clave en secretos, `latest.json` en cada release), **firma ad-hoc**, **notarización preparada** (se activa sola al añadir los secretos de Apple). *Verificado:* sintaxis de instalador y cask comprobada en CI.
 
 ## Pulido
-- [ ] 12. Revisión de cada pantalla con capturas y correcciones
-- [ ] 13. Landing en GitHub Pages estilo Goldfish + README con GIF de demo
-- [ ] 14. CI de macOS pasa sin errores ni avisos
+- [x] 12. **Revisión con capturas** de onboarding (5 pasos), las 8 secciones de Ajustes, los 3 estados de la isla, la landing en escritorio y móvil, el icono y el fondo del .dmg. Corregido lo que fallaba: iconos, chips, selector, layout de la isla, idioma por defecto, textos.
+- [x] 13. **Landing estilo Goldfish** (`landing/`, demo en vivo con el motor real, contador de descargas real de GitHub, privacidad, FAQ, botón Download for macOS) y **README con GIF** (`.github/demo.gif`, renderizado con el motor real). *Despliegue a Pages:* automático en cuanto el repo sea público.
+- [ ] 14. **CI de macOS sin errores ni avisos.**

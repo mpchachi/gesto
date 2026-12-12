@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 // Two pages: the Settings/Onboarding window and the notch overlay.
@@ -13,8 +12,8 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        overlay: resolve(__dirname, 'overlay.html'),
+        main: 'index.html',
+        overlay: 'overlay.html',
       },
     },
   },
