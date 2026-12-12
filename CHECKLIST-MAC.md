@@ -1,6 +1,6 @@
 # Checklist para probar Gesto en un Mac real
 
-Lo que el CI y los tests ya garantizan: compila como binario universal sin avisos, el helper nativo arranca y responde, el `.dmg` se genera firmado ad-hoc, el motor de gestos pasa los tests de falsos positivos y latencia, y todas las pantallas se revisaron con capturas.
+Lo que ya está verificado en Macs reales de GitHub (Apple M1): binario universal sin avisos, `.dmg` firmado ad-hoc, helper respondiendo; inserción en una app AppKit, ⌘Z único, portapapeles restaurado, Return y ⌘⇧] / ⌘⇧[; CPU del seguimiento en reposo ≈ 0 % y 1,9 % con alguien delante. El clasificador se probó con landmarks de fotos reales de manos.
 Lo que **solo** se puede comprobar con tu cámara, tu voz y tu macOS está aquí. Unos 10 minutos.
 
 ## 0. Instalar (2 min)
@@ -39,8 +39,8 @@ Lo que **solo** se puede comprobar con tu cámara, tu voz y tu macOS está aquí
 - [ ] Apps excluidas: añade Mensajes; con Mensajes delante, ningún gesto hace nada.
 
 ## 5. Consumo (objetivo < 5 % CPU en reposo)
-- [ ] Monitor de Actividad › CPU, busca "Gesto" y "Gesto (WebContent)" / "com.apple.WebKit.WebContent" de Gesto. Sin mano delante 1 minuto: suma < 5 %.
-- [ ] Ajustes › Diagnóstico: modo "Reposo · 4 fps" sin mano; "Activo · 30 fps" con mano; anota el tiempo de inferencia.
+- [ ] Monitor de Actividad › CPU, busca "Gesto" y su "com.apple.WebKit.WebContent". Sin mano delante 1 minuto: suma < 5 % (en el M1 del CI el seguimiento añade ≈ 0 %).
+- [ ] Ajustes › Diagnóstico: modo "Reposo · solo si hay movimiento" sin mano; "Activo · 30 fps" con mano; anota el tiempo de inferencia.
 - [ ] Deja Gesto en reposo 10 minutos: el overlay sigue respondiendo al volver (si macOS lo hubiera "dormido", la isla tardaría en reaccionar: anótalo).
 
 ## 6. Arranque y actualizaciones

@@ -83,11 +83,19 @@ El motor se valida en cada commit contra 24 minutos de grabaciones de landmarks 
 npm test
 ```
 
-Las grabaciones de los tests son sintéticas (un modelo cinemático de la mano con ruido de tracker). En **Ajustes › Diagnóstico › Grabar 10 s** puedes copiar una grabación real (solo coordenadas, sin imagen) y añadirla a `tests/fixtures` en un issue o PR.
+Las grabaciones de 24 min son sintéticas (un modelo cinemático de la mano con ruido de tracker); además, `tests/real-hands.test.ts` usa landmarks de MediaPipe sobre **fotos reales** de manos. En **Ajustes › Diagnóstico › Grabar 10 s** puedes copiar una grabación real (solo coordenadas, sin imagen) y añadirla a `tests/fixtures` en un issue o PR.
 
-### Consumo
+### Consumo (medido en Apple M1)
 
-Sin mano a la vista, la cámara baja a 10 fps y el modelo se evalúa 4 veces por segundo. En cuanto apareces, pasa a cada fotograma. Diagnóstico muestra fps, tiempo de inferencia y modo en tiempo real.
+Sin mano a la vista, la cámara baja a 10 fps y una puerta de movimiento (miniatura de 32×18) decide si merece la pena ejecutar el modelo. El workflow *E2E on a real Mac* lo mide en WebKit:
+
+| Situación | CPU que añade Gesto |
+|---|---|
+| Nadie delante | **≈ 0 %** |
+| Alguien delante, sin mano | **1,9 %** |
+| Mano a la vista (seguimiento completo) | 22 % (12,8 fps en un M1 virtualizado) |
+
+El mismo workflow comprueba en una app AppKit real que el texto se inserta, que un ⌘Z lo deshace entero, que el portapapeles se restaura y que Return y ⌘⇧] / ⌘⇧[ llegan a la app activa.
 
 ## Desarrollo
 
