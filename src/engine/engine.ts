@@ -21,9 +21,9 @@ export const TIMING = {
   thumbsDwell: 90,
   thumbsRearm: 200,
   handLost: 250,
-  stillToArm: 120,
-  swipeMaxDuration: 520,
-  oppositeBlock: 700,
+  stillToArm: 110,
+  swipeMaxDuration: 560,
+  oppositeBlock: 1200,
   actionCooldown: 350,
 };
 
@@ -62,7 +62,8 @@ export class GestureEngine {
   private samples: Sample[] = [];
   private stillSince: number | null = null;
   private armed = false;
-  private segment: { start: Sample; poses: Pose[]; peak: number } | null = null;
+  private armedPose: Pose = 'none';
+  private segment: { start: Sample; poses: Pose[]; peak: number; last?: Sample } | null = null;
   private lastSwipe: { dir: SwipeDir; t: number } | null = null;
   private lastAction = -Infinity;
 
@@ -110,6 +111,7 @@ export class GestureEngine {
     const valid = frame.hand && frame.hand.length === 21 && (frame.score ?? 1) >= 0.5;
 
     if (!valid) {
+      if (this.present && !this.pinchActive) this.swipeOnExit(t, out);
       if (this.present && t - this.lastSeen > TIMING.handLost) {
         if (this.pinchActive) out.push({ type: 'pinch-end', t, cancelled: false });
         this.resetHand();
@@ -237,7 +239,11 @@ export class GestureEngine {
   // ───────────────────────────── swipes ────────────────────────────
 
   private stepSwipe(pose: Pose, f: Features, t: number, out: GestureEvent[]) {
-    const sample: Sample = { t, x: f.center.x, y: f.center.y, scale: f.scale, pose };
+// Real hands blur during a fast sweep and the thumb is often half-folded: for swipes, a hand
+    // with at least three long fingers out counts as an open palm.
+    const palm = pose === 'open' || f.ext.filter((e) => e > 0.78).length >= 3;
+    const kind: Pose = palm ? 'open' : pose;
+    const sample: Sample = { t, x: f.center.x, y: f.center.y, scale: f.scale, pose: kind };
     const prev = this.samples[this.samples.length - 1];
     this.samples.push(sample);
     if (this.samples.length > 40) this.samples.shift();
@@ -247,8 +253,9 @@ export class GestureEngine {
     const sc = (sample.scale + prev.scale) / 2;
     const speed = Math.hypot(sample.x - prev.x, sample.y - prev.y) / sc / dt; // hand-scales per second
 
+    // Arming needs a clear open palm (or V), held still; the lenient palm only counts mid-sweep.
     const swipePose = pose === 'open' || pose === 'two';
-    const STILL = 1.3;
+    const STILL = 1.8;
 
     if (speed < STILL) {
       // A motion that ended without becoming a swipe consumes the arming: the hand has to
@@ -257,7 +264,10 @@ export class GestureEngine {
       this.segment = null;
       if (swipePose) {
         this.stillSince ??= t;
-        if (t - this.stillSince >= TIMING.stillToArm) this.armed = true;
+        if (t - this.stillSince >= TIMING.stillToArm) {
+          this.armed = true;
+          this.armedPose = pose;
+        }
       } else {
         this.stillSince = null;
         this.armed = false;
@@ -268,11 +278,12 @@ export class GestureEngine {
     this.stillSince = null;
     if (!this.armed) return;
     if (!this.segment) {
-      this.segment = { start: prev, poses: [], peak: 0 };
+      this.segment = { start: { ...prev, pose: this.armedPose }, poses: [], peak: 0 };
     }
     const seg = this.segment;
-    seg.poses.push(pose);
+    seg.poses.push(kind);
     seg.peak = Math.max(seg.peak, speed);
+    seg.last = sample;
 
     if (t - seg.start.t > TIMING.swipeMaxDuration) {
       // Too slow to be a deliberate swipe: this is just moving the hand around.
@@ -280,25 +291,45 @@ export class GestureEngine {
       this.segment = null;
       return;
     }
+    this.trySwipe(t, sample, 1, out);
+  }
 
+  /**
+   * The hand left the camera (or tracking dropped) in the middle of a sweep. On a laptop camera
+   * that is how most real swipes end, so judge the sweep on what was seen before it vanished.
+   */
+  private swipeOnExit(t: number, out: GestureEvent[]) {
+    const seg = this.segment;
+    if (!seg || !seg.last || !this.armed) return;
+    this.trySwipe(t, seg.last, 0.6, out);
+    this.segment = null;
+  }
+
+  /** `partial` < 1 accepts a shorter sweep (used when the hand left the frame mid-swipe). */
+  private trySwipe(t: number, sample: Sample, partial: number, out: GestureEvent[]) {
+    const seg = this.segment;
+    if (!seg) return;
     const kindPose = seg.start.pose;
     if (kindPose !== 'open' && kindPose !== 'two') return;
-    const consistent = seg.poses.filter((p) => p === kindPose).length / seg.poses.length;
-    if (consistent < 0.7) return;
+    // motion blur turns some frames into "other": only a clearly different pose breaks the swipe
+    const consistent = seg.poses.filter((p) => p === kindPose || p === 'other').length / seg.poses.length;
+    if (consistent < 0.6) return;
 
     const id = kindPose === 'open' ? 'swipeSpace' : 'swipeTab';
     if (!this.config.enabled[id]) return;
     const sens = this.config.sensitivity[id];
-    const minDist = 1.55 - 0.6 * sens;
+    const minDist = (1.5 - 0.6 * sens) * partial;
     const minPeak = 8.5 - 3 * sens;
 
     const scale = (seg.start.scale + sample.scale) / 2;
     const dx = (sample.x - seg.start.x) / scale;
     const dy = (sample.y - seg.start.y) / scale;
     let dir: SwipeDir | null = null;
-    if (Math.abs(dx) > minDist && Math.abs(dx) > 2 * Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
-    else if (kindPose === 'open' && Math.abs(dy) > minDist * 0.9 && Math.abs(dy) > 2 * Math.abs(dx))
-      dir = dy > 0 ? 'down' : 'up';
+    if (Math.abs(dx) > minDist && Math.abs(dx) > 1.6 * Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
+    // Vertical sweeps never count when the hand left the frame: dropping the hand to reach the
+    // mouse looks exactly like that.
+    else if (kindPose === 'open' && partial === 1 && Math.abs(dy) > minDist * 0.9 && Math.abs(dy) > 1.6 * Math.abs(dx))
+      dir = dy > 0 ? null : 'up'; // down was too easy to trigger by lowering the hand: not a gesture
     if (!dir || seg.peak < minPeak) return;
 
     const opposite: Record<SwipeDir, SwipeDir> = { left: 'right', right: 'left', up: 'down', down: 'up' };

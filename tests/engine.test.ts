@@ -114,3 +114,50 @@ describe('gesture engine — 2-minute recordings', () => {
     expect(m.msPerFrame).toBeLessThan(0.2);
   });
 });
+
+describe('palm swipe robustness (real-world failure modes)', () => {
+  const run = (P: Performer, frames = P.render(30, { noise: 0.003, dropout: 0 })) => {
+    const e = new GestureEngine({ mirror: false });
+    return frames.flatMap((f) => e.push(f)).filter((x) => x.type === 'swipe');
+  };
+
+  it('the hand leaves the camera mid-sweep (laptop cameras see little): still a swipe', () => {
+    for (const seed of [21, 22, 23, 24, 25]) {
+      const P = new Performer(seed, { size: 0.22, x: 0.32, y: 0.55 });
+      P.pose('open', 250).hold(300, 0.05);
+      // sweep left and out of the frame
+      P.moveTo(-0.3, 0.56, 300);
+      P.hide(800);
+      const swipes = run(P);
+      expect(swipes, `seed ${seed}`).toEqual([expect.objectContaining({ kind: 'palm', dir: 'left' })]);
+    }
+  });
+
+  it('motion blur: a few frames lose the open-hand shape mid-sweep', () => {
+    const P = new Performer(31, { size: 0.2 });
+    P.pose('open', 250).hold(300, 0.05);
+    const frames = P.swipe('palm', 'right', false).render(30, { noise: 0.003, dropout: 0 });
+    // corrupt the shape of 30 % of the frames during the movement (fingers half-curled)
+    const lbl = P.labels[0];
+    const blurred = frames.map((f, i) =>
+      f.hand && f.t > lbl.tStart && f.t < lbl.tDone && i % 3 === 0
+        ? { ...f, hand: f.hand.map((p, j) => (j >= 6 && j % 4 !== 1 ? { ...p, y: p.y + 0.04 } : p)) }
+        : f,
+    );
+    const e = new GestureEngine({ mirror: false });
+    const swipes = blurred.flatMap((f) => e.push(f)).filter((x) => x.type === 'swipe');
+    expect(swipes).toEqual([expect.objectContaining({ kind: 'palm', dir: 'right' })]);
+  });
+
+  it('a slightly slower sweep (~0.45 s) counts', () => {
+    const P = new Performer(41, { size: 0.2, x: 0.6 });
+    P.pose('open', 250).hold(300, 0.05).moveTo(0.6 - 0.2 * 2.6, 0.55, 450).hold(400);
+    expect(run(P)).toEqual([expect.objectContaining({ kind: 'palm', dir: 'left' })]);
+  });
+
+  it('dropping the hand out of the frame (reaching for the mouse) is not a swipe', () => {
+    const P = new Performer(51, { size: 0.2 });
+    P.pose('open', 250).hold(300, 0.05).moveTo(0.55, 1.4, 300).hide(800);
+    expect(run(P)).toEqual([]);
+  });
+});

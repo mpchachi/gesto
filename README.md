@@ -38,7 +38,6 @@ o descarga [`Gesto_universal.dmg`](https://github.com/mpchachi/gesto/releases/la
 |---|---|---|
 | 🤏 **Pellizca** (mantén) | Dictar con **tu** app (Wispr Flow, Superwhisper, Dictado de macOS) | mantiene Fn / 🌐 |
 | 👍 **Pulgar arriba** | Enviar | `Return` |
-| ✌️ **Dos dedos** y desliza ← → | Pestaña siguiente / anterior | `⌘⇧]` / `⌘⇧[` |
 | 🖐️ **Mano abierta** y desliza ← → | Escritorio siguiente / anterior | `⌃→` / `⌃←` |
 | 🖐️ **Mano abierta** hacia arriba / abajo | Mission Control / ventanas de la app | `⌃↑` / `⌃↓` |
 

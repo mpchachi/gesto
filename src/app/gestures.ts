@@ -27,14 +27,6 @@ export const GESTURES: GestureInfo[] = [
     color: '#30D158',
   },
   {
-    id: 'swipeTab',
-    symbol: 'hand.draw',
-    name: 'Dos dedos y desliza',
-    action: 'Cambiar de pestaña',
-    how: 'Índice y corazón extendidos, un gesto rápido a un lado. Funciona en Safari, Chrome, Finder…',
-    color: '#0A84FF',
-  },
-  {
     id: 'swipeSpace',
     symbol: 'rectangle.3.group',
     name: 'Mano abierta y desliza',

@@ -37,14 +37,19 @@ describe('Brain: gestures → actions on the Mac', () => {
     expect(await run((p) => p.hold(400).thumbsUp().hold(300))).toEqual(['send']);
   });
 
-  it('natural direction: hand left → next tab / next Space, palm up → Mission Control', async () => {
+  it('two-finger tab swipe is off by default', async () => {
+    expect(await run((p) => p.hold(400).swipe('two-finger', 'left').hold(300))).toEqual([]);
+  });
+
+  it('natural direction: hand left → next Space (and next tab when enabled), palm up → Mission Control', async () => {
+    settings.update({ enabled: { ...settings.get().enabled, swipeTab: true } });
     expect(await run((p) => p.hold(400).swipe('two-finger', 'left').hold(300))).toEqual(['tab-next']);
     expect(await run((p) => p.hold(400).swipe('palm', 'left').hold(300))).toEqual(['space-next']);
     expect(await run((p) => p.hold(400).swipe('palm', 'up').hold(300))).toEqual(['mission-control']);
   });
 
   it('classic direction flips horizontal swipes', async () => {
-    settings.update({ naturalSwipe: false });
+    settings.update({ naturalSwipe: false, enabled: { ...settings.get().enabled, swipeTab: true } });
     expect(await run((p) => p.hold(400).swipe('two-finger', 'left').hold(300))).toEqual(['tab-prev']);
   });
 

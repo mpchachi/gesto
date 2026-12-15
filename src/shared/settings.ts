@@ -19,7 +19,8 @@ export interface Settings {
 
 export const DEFAULTS: Settings = {
   onboarded: false,
-  enabled: { pinch: true, thumbsUp: true, swipeTab: true, swipeSpace: true },
+  // The two-finger tab swipe proved hard to perform and rarely useful: off by default.
+  enabled: { pinch: true, thumbsUp: true, swipeTab: false, swipeSpace: true },
   sensitivity: { pinch: 0.5, thumbsUp: 0.5, swipeTab: 0.5, swipeSpace: 0.5 },
   dictationMode: 'hold',
   naturalSwipe: true,
