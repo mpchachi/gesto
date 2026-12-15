@@ -48,7 +48,7 @@ describe('natural sweeps (300 random variations)', () => {
     { kind: 'palm', dir: 'right' },
     { kind: 'palm', dir: 'up' },
     { kind: 'three', dir: 'up' },
-    { kind: 'three', dir: 'down' },
+    { kind: 'three', dir: 'right' },
     { kind: 'three', dir: 'left' },
   ];
   it('recognises ? 97 % of natural sweeps, with the right kind and direction', () => {
@@ -62,7 +62,9 @@ describe('natural sweeps (300 random variations)', () => {
         const frames = P.render(30, { seed, noise: 0.004, dropout: 0.03 });
         const swipes = events(frames).filter((x): x is Extract<GestureEvent, { type: 'swipe' }> => x.type === 'swipe');
         total++;
-        if (swipes.length === 1 && swipes[0].kind === c.kind && swipes[0].dir === c.dir) ok++;
+        // horizontal sweeps change desktops whatever the hand shape, so the kind only matters vertically
+        const kindOk = (s: { kind: string; dir: string }) => s.dir === 'left' || s.dir === 'right' || s.kind === c.kind || (c.dir === 'up' && s.dir === 'up');
+        if (swipes.length === 1 && swipes[0].dir === c.dir && kindOk(swipes[0])) ok++;
         else misses.push(`${c.kind}:${c.dir} exits=${exits} ms=${ms.toFixed(0)} dist=${dist.toFixed(2)} ? ${swipes.map((s) => s.kind + ':' + s.dir).join(',') || 'nothing'}`);
       }
     }
@@ -128,5 +130,66 @@ describe('personal calibration', () => {
     console.log('lazy sweeps recognised: default', before, '/5 ? calibrated', after, '/5', cal);
     expect(after).toBe(5);
     expect(after).toBeGreaterThan(before);
+  });
+});
+
+describe('what the user actually does (reported problems)', () => {
+  const swipesOf = (P: Performer) => {
+    const e = new GestureEngine({ mirror: false });
+    return P.render(30, { noise: 0.003, dropout: 0.02 })
+      .flatMap((f) => e.push(f))
+      .filter((x): x is Extract<GestureEvent, { type: 'swipe' }> => x.type === 'swipe')
+      .map((s) => s.dir);
+  };
+  const sweep = (P: Performer, dx: number, ms = 300) => P.moveTo(P.cur.x + dx, P.cur.y + 0.01, ms);
+
+  it('left, then right on purpose: both count', () => {
+    const P = new Performer(91, { size: 0.18, x: 0.6 });
+    P.hold(500).pose('open', 200).hold(200);
+    sweep(P, -0.3).hold(500);
+    sweep(P, 0.3).hold(500);
+    expect(swipesOf(P)).toEqual(['left', 'right']);
+  });
+
+  it('several swipes in a row, the same way (going 3 desktops over): all count', () => {
+    const P = new Performer(92, { size: 0.18, x: 0.6 });
+    P.hold(500).pose('open', 200).hold(200);
+    for (let i = 0; i < 3; i++) {
+      sweep(P, -0.3, 280).hold(250);
+      P.moveTo(0.6, 0.55, 700).hold(300); // relaxed return
+    }
+    expect(swipesOf(P)).toEqual(['left', 'left', 'left']);
+  });
+
+  it('any hand shape: relaxed, half-closed, fist ? the wrist decides', () => {
+    for (const shape of ['relaxed', 'fist', 'two'] as const) {
+      const P = new Performer(93, { size: 0.18, x: 0.6 });
+      P.hold(500).pose(shape, 200).hold(200);
+      sweep(P, -0.3).hold(600);
+      expect(swipesOf(P), shape).toEqual(['left']);
+    }
+  });
+
+  it('no pause before the swipe: the hand arrives moving and sweeps', () => {
+    const P = new Performer(94, { size: 0.18, x: 0.5, y: 0.7 });
+    P.hold(500).pose('open', 150);
+    P.moveTo(0.62, 0.55, 300); // bringing the hand up into place?
+    sweep(P, -0.32, 260).hold(500); // ?and sweeping straight away
+    expect(swipesOf(P)).toEqual(['left']);
+  });
+
+  it('after pointing or trying three fingers, swipes still work', () => {
+    const P = new Performer(95, { size: 0.18, x: 0.6 });
+    P.hold(500).pose('point', 200).hold(800, 0.05); // pointer mode on
+    P.pose('three', 200).hold(300).pose('open', 200).hold(200);
+    sweep(P, -0.3).hold(600);
+    expect(swipesOf(P)).toContain('left');
+  });
+
+  it('three fingers up with the pinky only half folded (real anatomy) ? Mission Control', () => {
+    const P = new Performer(96, { size: 0.18, x: 0.5, y: 0.65 });
+    P.hold(500).pose('three', 200, { curl: [0.05, 0.05, 0.2, 0.55] }).hold(250);
+    P.moveTo(0.5, 0.35, 320).hold(500);
+    expect(swipesOf(P)).toEqual(['up']);
   });
 });

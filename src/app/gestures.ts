@@ -29,17 +29,17 @@ export const GESTURES: GestureInfo[] = [
   {
     id: 'swipeSpace',
     symbol: 'rectangle.3.group',
-    name: 'Mano abierta y desliza',
+    name: 'Desliza la mano',
     action: 'Cambiar de escritorio',
-    how: 'Un barrido a un lado, como pasar página: cambias de escritorio. Hacia arriba, Mission Control. No hace falta parar antes ni que la mano siga en cámara al final.',
+    how: 'Mueve la mano de un lado a otro, como si arrastraras la pantalla: cambias de escritorio. Da igual cómo tengas los dedos. Hacia arriba, Mission Control.',
     color: '#BF5AF2',
   },
   {
     id: 'swipeThree',
     symbol: 'hand.raised.fingers.spread',
     name: 'Tres dedos',
-    action: 'Como en el trackpad',
-    how: 'Índice, corazón y anular estirados. Arriba: Mission Control (todas tus ventanas). Abajo: ventanas de la app. A los lados: escritorios.',
+    action: 'Mission Control',
+    how: 'Índice, corazón y anular estirados (el meñique a medio doblar vale) y sube la mano: Mission Control con todas tus ventanas.',
     color: '#0A84FF',
   },
   {
