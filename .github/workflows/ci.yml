@@ -53,7 +53,25 @@ jobs:
       - name: Clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
-      - name: Build Gesto.app + .dmg (universal)
+      - name: Stable signing identity (self-signed, free) so macOS keeps permissions across updates
+        env:
+          P12: ${{ secrets.SELF_SIGN_P12 }}
+          PASS: ${{ secrets.SELF_SIGN_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then echo "No identity configured: ad-hoc signing"; exit 0; fi
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/gesto.p12"
+          KC="$RUNNER_TEMP/gesto.keychain-db"
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p ci "$KC"
+          security import "$RUNNER_TEMP/gesto.p12" -k "$KC" -P "$PASS" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          openssl pkcs12 -in "$RUNNER_TEMP/gesto.p12" -clcerts -nokeys -passin pass:"$PASS" -out "$RUNNER_TEMP/gesto.pem"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/gesto.pem"
+          security find-identity -v -p codesigning "$KC"
+          rm "$RUNNER_TEMP/gesto.p12"
+          echo "APPLE_SIGNING_IDENTITY=Gesto Self-Signed" >> "$GITHUB_ENV"      - name: Build Gesto.app + .dmg (universal)
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -71,6 +89,7 @@ jobs:
           lipo -info "$APP/Contents/MacOS/gesto"
           lipo -info "$APP/Contents/MacOS/gesto-helper"
           codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Authority|Signature" || true
           plutil -p "$APP/Contents/Info.plist" | grep -E "LSUIElement|NSCameraUsageDescription"
           test -f "$APP/Contents/Resources/../MacOS/gesto-helper"
           ls -la src-tauri/target/universal-apple-darwin/release/bundle/dmg/
@@ -85,6 +104,7 @@ jobs:
       - name: Lint installer and Homebrew cask
         run: |
           sh -n install.sh
+          sh -n scripts/update.sh
           bash -n scripts/build-helper.sh
           ruby -c Casks/gesto.rb
       - uses: actions/upload-artifact@v4

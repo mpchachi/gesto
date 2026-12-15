@@ -32,6 +32,12 @@ o descarga [`Gesto_universal.dmg`](https://github.com/mpchachi/gesto/releases/la
 
 > Las primeras versiones están firmadas ad-hoc (sin certificado de Apple). Con `curl` o Homebrew no verás ningún aviso; si abres el `.dmg` a mano, la primera vez haz clic derecho › **Abrir**.
 
+### Actualizar a la última build (mientras el repo sea privado)
+
+```sh
+gh api repos/mpchachi/gesto/contents/scripts/update.sh -H "Accept: application/vnd.github.raw" | sh
+```
+
 ## Gestos
 
 | Gesto | Acción | Atajo que envía |
