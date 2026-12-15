@@ -174,7 +174,11 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
     const steps = [
       { id: 'palm', text: 'Enseña la palma a la cámara', done: false },
       { id: 'pinch', text: 'Ahora pellizca (pulgar + índice)', done: false },
+      { id: 'sweep', text: 'Con la mano abierta, haz 2 barridos a un lado', done: false },
     ];
+    // Personal calibration: the user's own sweeps set the sweep thresholds.
+    const sweeps: { dist: number; peak: number }[] = [];
+    let seenStroke: unknown = null;
     const items = steps.map((s) => h('li', { dataset: { id: s.id } }, h('span', { class: 'check' }, icon('checkmark', { size: 12, weight: 'bold' })), s.text));
     let openSince = 0;
     const mark = (id: string) => {
@@ -186,6 +190,23 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
     };
     const session = new PracticeSession({
       onFrame: (_f, st) => {
+        const stroke = session.brain.engine.lastStroke;
+        if (steps[1].done && stroke && stroke !== seenStroke) {
+          seenStroke = stroke;
+          if ((stroke.dir === 'left' || stroke.dir === 'right') && stroke.dist > 0.08 && stroke.peak > 0.3) {
+            sweeps.push({ dist: stroke.dist, peak: stroke.peak });
+            if (sweeps.length >= 2) {
+              const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+              settings.update({
+                calibration: {
+                  dist: Math.min(0.25, Math.max(0.08, avg(sweeps.map((s) => s.dist)) * 0.6)),
+                  peak: Math.min(1.2, Math.max(0.4, avg(sweeps.map((s) => s.peak)) * 0.5)),
+                },
+              });
+              mark('sweep');
+            }
+          }
+        }
         if (st.pose === 'open') {
           openSince ||= performance.now();
           if (performance.now() - openSince > 500) mark('palm');

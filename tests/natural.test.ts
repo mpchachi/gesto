@@ -67,7 +67,7 @@ describe('natural sweeps (300 random variations)', () => {
       }
     }
     console.log(`natural sweeps: ${ok}/${total} (${((ok / total) * 100).toFixed(1)} %)\n` + misses.slice(0, 12).join('\n'));
-    expect(ok / total).toBeGreaterThanOrEqual(0.97);
+    expect(ok / total).toBeGreaterThanOrEqual(0.98);
   });
 });
 

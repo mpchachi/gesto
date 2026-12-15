@@ -39,11 +39,11 @@ export const TIMING = {
 
 /**
  * Default sweep thresholds, in FRAME HEIGHTS (the camera picture is the user's "screen"):
- * a deliberate sweep moves the palm ~1/5 of the picture, peaking above 0.9 picture-heights per
+ * a deliberate sweep moves the palm ~1/5 of the picture, peaking above 0.85 picture-heights per
  * second (a lazy half-second sweep peaks ~1, a quick flick 3+). What separates it from moving
  * the hand around is the rest of the stroke: calm onset, hand shape formed first, straight path.
  */
-export const SWEEP = { dist: 0.18, peak: 0.9 };
+export const SWEEP = { dist: 0.18, peak: 0.85 };
 
 interface Sample {
   t: number;
