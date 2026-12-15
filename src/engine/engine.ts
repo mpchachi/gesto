@@ -1,18 +1,21 @@
-import { HandFilter } from './filter';
+import { HandFilter, OneEuro } from './filter';
 import { classifyPose, computeFeatures, type Features } from './features';
 import {
   DEFAULT_CONFIG,
+  LM,
   type EngineConfig,
   type EngineState,
   type Frame,
   type GestureEvent,
   type Pose,
+  type Stroke,
   type SwipeDir,
+  type SwipeKind,
 } from './types';
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Timing constants (ms). Tuned so pose-formed → event stays well under 150 ms. */
+/** Timing constants (ms). */
 export const TIMING = {
   /** a deep, clean pinch (tips touching) confirms fast; a borderline one must hold longer */
   pinchDwellDeep: 35,
@@ -21,18 +24,47 @@ export const TIMING = {
   thumbsDwell: 90,
   thumbsRearm: 200,
   handLost: 250,
-  stillToArm: 110,
-  swipeMaxDuration: 560,
-  oppositeBlock: 1200,
+  /** a sweep must reach its distance within this time */
+  strokeMax: 650,
+  /** after a swipe, the hand coming back is ignored for this long */
+  oppositeBlock: 1500,
+  /** minimum gap between any two swipes */
+  swipeRefractory: 300,
   actionCooldown: 350,
+  /** how long the index must point before the cursor takes over */
+  pointerEnter: 220,
+  /** grace before leaving pointer mode (the OK sign changes the pose for a moment) */
+  pointerExit: 380,
 };
+
+/**
+ * Default sweep thresholds, in FRAME HEIGHTS (the camera picture is the user's "screen"):
+ * a deliberate sweep moves the palm ~1/5 of the picture, peaking above 0.9 picture-heights per
+ * second (a lazy half-second sweep peaks ~1, a quick flick 3+). What separates it from moving
+ * the hand around is the rest of the stroke: calm onset, hand shape formed first, straight path.
+ */
+export const SWEEP = { dist: 0.18, peak: 0.9 };
 
 interface Sample {
   t: number;
+  /** palm centre (wrist + knuckles): stable whatever the fingers do; x in frame heights */
   x: number;
   y: number;
-  scale: number;
-  pose: Pose;
+  kind: SwipeKind | 'other';
+}
+
+interface StrokeState {
+  start: Sample;
+  last: Sample;
+  peak: number;
+  kinds: (SwipeKind | 'other')[];
+  fired: boolean;
+  oscillating: boolean;
+  slowSince: number | null;
+  /** how long the hand had been calm (moving slowly, not necessarily still) before this sweep */
+  calm: number;
+  /** how long the sweeping hand shape (open palm / three fingers) had been held before it */
+  shaped: number;
 }
 
 /**
@@ -50,6 +82,7 @@ export class GestureEngine {
   // pinch
   private pinchCandidate: number | null = null;
   private pinchActive = false;
+  private pinchIsClick = false;
   private pinchRelease: number | null = null;
   private pinchStrength = 0;
 
@@ -58,14 +91,28 @@ export class GestureEngine {
   private thumbsFired = false;
   private thumbsAwaySince: number | null = null;
 
-  // swipes
-  private samples: Sample[] = [];
-  private stillSince: number | null = null;
-  private armed = false;
-  private armedPose: Pose = 'none';
-  private segment: { start: Sample; poses: Pose[]; peak: number; last?: Sample } | null = null;
+  // sweeps
+  private prev: Sample | null = null;
+  private stroke: StrokeState | null = null;
+  private lastStrokeEnd: { t: number; reversal: boolean; dist: number } | null = null;
   private lastSwipe: { dir: SwipeDir; t: number } | null = null;
   private lastAction = -Infinity;
+  private appearedAt = -Infinity;
+  private calmSince: number | null = null;
+  private shapeSince: number | null = null;
+  private shapeKind: SwipeKind | 'other' = 'other';
+  /** recent finished strokes, to recognise waving */
+  private recent: { t: number; dir: SwipeDir; dist: number }[] = [];
+  /** the last finished sweep, measured (for calibration) */
+  lastStroke: Stroke | null = null;
+
+  // pointer
+  private pointing = false;
+  private pointSince: number | null = null;
+  private notPointSince: number | null = null;
+  private px = new OneEuro(1.2, 6);
+  private py = new OneEuro(1.2, 6);
+  private cursor: { x: number; y: number } | null = null;
 
   constructor(config: Partial<EngineConfig> = {}) {
     this.config = {
@@ -92,13 +139,15 @@ export class GestureEngine {
       pinchStrength: this.pinchStrength,
       pinching: this.pinchActive,
       center: this.present && this.lastFeatures ? this.lastFeatures.center : null,
+      pointing: this.pointing,
     };
   }
 
   /** Force-end an active pinch (e.g. when the app is paused). */
   cancel(t: number): GestureEvent[] {
     const out: GestureEvent[] = [];
-    if (this.pinchActive) out.push({ type: 'pinch-end', t, cancelled: true });
+    if (this.pinchActive && !this.pinchIsClick) out.push({ type: 'pinch-end', t, cancelled: true });
+    if (this.pointing) out.push({ type: 'pointer', t, x: this.cursor?.x ?? 0.5, y: this.cursor?.y ?? 0.5, active: false });
     this.resetHand();
     if (this.present) out.push({ type: 'hand', t, present: false });
     this.present = false;
@@ -111,9 +160,12 @@ export class GestureEngine {
     const valid = frame.hand && frame.hand.length === 21 && (frame.score ?? 1) >= 0.5;
 
     if (!valid) {
-      if (this.present && !this.pinchActive) this.swipeOnExit(t, out);
+      // The hand left the picture: on a laptop camera that is how many sweeps end.
+      // (a single dropped frame is tracker noise, not the hand leaving)
+      if (this.present && this.stroke && !this.pinchActive && t - this.lastSeen > 90) this.endStroke(t, false, out, true);
       if (this.present && t - this.lastSeen > TIMING.handLost) {
-        if (this.pinchActive) out.push({ type: 'pinch-end', t, cancelled: false });
+        if (this.pinchActive && !this.pinchIsClick) out.push({ type: 'pinch-end', t, cancelled: false });
+        if (this.pointing) out.push({ type: 'pointer', t, x: this.cursor?.x ?? 0.5, y: this.cursor?.y ?? 0.5, active: false });
         this.resetHand();
         this.present = false;
         out.push({ type: 'hand', t, present: false });
@@ -123,6 +175,7 @@ export class GestureEngine {
 
     if (!this.present || t - this.lastSeen > TIMING.handLost) {
       this.resetHand();
+      this.appearedAt = t;
       if (!this.present) out.push({ type: 'hand', t, present: true });
       this.present = true;
     }
@@ -137,15 +190,14 @@ export class GestureEngine {
     this.lastFeatures = f;
     this.lastPose = pose;
 
+    this.stepPointer(pose, f, raw, k, t, out);
     this.stepPinch(f, t, out);
-    if (!this.pinchActive) {
+    if (!this.pinchActive && !this.pointing) {
       this.stepThumbs(pose, f, t, out);
-      this.stepSwipe(pose, f, t, out);
+      this.stepSweep(pose, f, t, out);
     } else {
-      // Any motion while pinching must not count as a swipe later.
-      this.armed = false;
-      this.segment = null;
-      this.stillSince = null;
+      this.stroke = null;
+      this.prev = null;
     }
     return out;
   }
@@ -154,17 +206,76 @@ export class GestureEngine {
     this.filter.reset();
     this.pinchCandidate = null;
     this.pinchActive = false;
+    this.pinchIsClick = false;
     this.pinchRelease = null;
     this.pinchStrength = 0;
     this.thumbsSince = null;
     this.thumbsFired = false;
     this.thumbsAwaySince = null;
-    this.samples = [];
-    this.stillSince = null;
-    this.armed = false;
-    this.segment = null;
+    this.prev = null;
+    this.stroke = null;
+    this.calmSince = null;
+    this.shapeSince = null;
+    this.shapeKind = 'other';
+    this.pointing = false;
+    this.pointSince = null;
+    this.notPointSince = null;
+    this.px.reset();
+    this.py.reset();
+    this.cursor = null;
     this.lastFeatures = null;
     this.lastPose = 'none';
+  }
+
+  // ───────────────────────────── pointer ─────────────────────────────
+
+  /**
+   * Index finger pointing → the cursor follows the fingertip. The central part of the camera
+   * picture maps to the whole screen, so small, comfortable movements reach every corner.
+   * While the thumb closes on the index (the OK / click), the cursor is frozen so the click
+   * lands where you were pointing.
+   */
+  private stepPointer(pose: Pose, _f: Features, raw: { x: number; y: number }[], aspect: number, t: number, out: GestureEvent[]) {
+    if (!this.config.enabled.pointer) return;
+    const isPoint = pose === 'point';
+    if (!this.pointing) {
+      if (isPoint && !this.pinchActive) {
+        this.pointSince ??= t;
+        if (t - this.pointSince >= TIMING.pointerEnter) {
+          this.pointing = true;
+          this.notPointSince = null;
+          this.px.reset();
+          this.py.reset();
+        }
+      } else this.pointSince = null;
+      if (!this.pointing) return;
+    } else if (!isPoint && !this.pinchActive && this.pinchStrength < 0.4) {
+      this.notPointSince ??= t;
+      // another clear gesture ends pointing at once; in-between shapes (the OK) get a grace period
+      const clear = pose === 'thumbsUp' || pose === 'open' || pose === 'fist' || pose === 'three' || pose === 'two';
+      if (t - this.notPointSince >= (clear ? 70 : TIMING.pointerExit)) {
+        this.pointing = false;
+        this.pointSince = null;
+        out.push({ type: 'pointer', t, x: this.cursor?.x ?? 0.5, y: this.cursor?.y ?? 0.5, active: false });
+        return;
+      }
+    } else this.notPointSince = null;
+
+    // Freeze while a click is forming, so the OK does not drag the cursor.
+    if (this.pinchActive || this.pinchStrength > 0.45 || (!isPoint && this.cursor)) {
+      if (this.cursor) out.push({ type: 'pointer', t, ...this.cursor, active: true });
+      return;
+    }
+    const tip = raw[LM.INDEX_TIP];
+    const nx = tip.x / aspect; // 0..1 across the picture, already mirrored
+    const ny = tip.y;
+    const sens = this.config.sensitivity.pointer;
+    // active region: the central part of the picture (bigger sensitivity → smaller region)
+    const half = 0.32 - 0.1 * sens;
+    const x = clamp01((nx - (0.5 - half)) / (2 * half));
+    const y = clamp01((ny - (0.42 - half * 0.75)) / (2 * half * 0.75));
+    this.cursor = { x: this.px.filter(x, t), y: this.py.filter(y, t) };
+    out.push({ type: 'pointer', t, ...this.cursor, active: true });
   }
 
   // ───────────────────────────── pinch ─────────────────────────────
@@ -174,8 +285,9 @@ export class GestureEngine {
     const enter = 0.22 + 0.12 * s;
     const exit = enter + 0.16;
     this.pinchStrength = 1 - clamp01((f.pinchDist - 0.1) / (exit + 0.25 - 0.1));
-    if (!this.config.enabled.pinch) {
-      if (this.pinchActive) {
+    const clickMode = this.pointing;
+    if (!this.config.enabled.pinch && !clickMode) {
+      if (this.pinchActive && !this.pinchIsClick) {
         out.push({ type: 'pinch-end', t, cancelled: true });
         this.pinchActive = false;
       }
@@ -194,7 +306,9 @@ export class GestureEngine {
           this.pinchActive = true;
           this.pinchRelease = null;
           this.lastAction = t;
-          out.push({ type: 'pinch-start', t });
+          // While pointing, the OK is a click; otherwise a pinch is dictation.
+          this.pinchIsClick = clickMode;
+          out.push(clickMode ? { type: 'click', t } : { type: 'pinch-start', t });
         }
       } else {
         this.pinchCandidate = null;
@@ -207,7 +321,8 @@ export class GestureEngine {
           this.pinchActive = false;
           this.pinchCandidate = null;
           this.lastAction = t;
-          out.push({ type: 'pinch-end', t, cancelled: false });
+          if (!this.pinchIsClick) out.push({ type: 'pinch-end', t, cancelled: false });
+          this.pinchIsClick = false;
         }
       } else {
         this.pinchRelease = null;
@@ -236,114 +351,179 @@ export class GestureEngine {
     }
   }
 
-  // ───────────────────────────── swipes ────────────────────────────
+  // ───────────────────────────── sweeps ─────────────────────────────
+  //
+  // A sweep is a "stroke": a continuous movement of the palm centre, from when it starts
+  // moving until it stops or turns back. What makes it a gesture is only how far and how
+  // fast the palm travels across the picture and in which direction — not stillness before,
+  // not a perfect hand shape, not staying inside the frame. Two things are rejected:
+  //   • oscillation (waving): a stroke that starts by turning back from a previous stroke;
+  //   • the return stroke: the opposite direction right after a swipe.
 
-  private stepSwipe(pose: Pose, f: Features, t: number, out: GestureEvent[]) {
-// Real hands blur during a fast sweep and the thumb is often half-folded: for swipes, a hand
-    // with at least three long fingers out counts as an open palm.
-    const palm = pose === 'open' || f.ext.filter((e) => e > 0.78).length >= 3;
-    const kind: Pose = palm ? 'open' : pose;
-    const sample: Sample = { t, x: f.center.x, y: f.center.y, scale: f.scale, pose: kind };
-    const prev = this.samples[this.samples.length - 1];
-    this.samples.push(sample);
-    if (this.samples.length > 40) this.samples.shift();
+  private kindOf(pose: Pose, f: Features): SwipeKind | 'other' {
+    if (pose === 'three') return 'three';
+    if (pose === 'two') return 'two-finger';
+    // Blur and a half-folded thumb are normal mid-sweep: 3+ long fingers out is an open palm.
+    if (pose === 'open' || f.ext.filter((e) => e > 0.6).length >= 3) return 'palm';
+    return 'other';
+  }
+
+  private thresholds(kind: SwipeKind) {
+    const id = kind === 'palm' ? 'swipeSpace' : kind === 'three' ? 'swipeThree' : 'swipeTab';
+    const sens = this.config.sensitivity[id];
+    const base = this.config.calibration ?? SWEEP;
+    const k = 1.3 - 0.6 * sens; // 0 → ×1.3 (strict) · 0.5 → ×1 · 1 → ×0.7
+    return { id, dist: base.dist * k, peak: base.peak * k };
+  }
+
+  private stepSweep(pose: Pose, f: Features, t: number, out: GestureEvent[]) {
+    const sample: Sample = { t, x: f.center.x, y: f.center.y, kind: this.kindOf(pose, f) };
+    const prev = this.prev;
+    this.prev = sample;
     if (!prev) return;
-
     const dt = Math.max(1, t - prev.t) / 1000;
-    const sc = (sample.scale + prev.scale) / 2;
-    const speed = Math.hypot(sample.x - prev.x, sample.y - prev.y) / sc / dt; // hand-scales per second
+    const vx = (sample.x - prev.x) / dt;
+    const vy = (sample.y - prev.y) / dt;
+    const speed = Math.hypot(vx, vy); // frame heights per second
 
-    // Arming needs a clear open palm (or V), held still; the lenient palm only counts mid-sweep.
-    const swipePose = pose === 'open' || pose === 'two';
-    const STILL = 1.8;
+    const START = 0.45;
+    const STOP = 0.22;
+    const calm = this.calmSince === null ? 0 : prev.t - this.calmSince;
+    const shaped = this.shapeSince === null || this.shapeKind === 'other' ? 0 : prev.t - this.shapeSince;
+    if (sample.kind !== this.shapeKind) {
+      this.shapeKind = sample.kind;
+      this.shapeSince = t;
+    }
+    if (speed < START) this.calmSince ??= t;
+    else this.calmSince = null;
 
-    if (speed < STILL) {
-      // A motion that ended without becoming a swipe consumes the arming: the hand has to
-      // settle again before the next swipe. This is what rejects waving.
-      if (this.segment) this.armed = false;
-      this.segment = null;
-      if (swipePose) {
-        this.stillSince ??= t;
-        if (t - this.stillSince >= TIMING.stillToArm) {
-          this.armed = true;
-          this.armedPose = pose;
-        }
-      } else {
-        this.stillSince = null;
-        this.armed = false;
+    if (!this.stroke) {
+      if (speed > START) {
+        const e = this.lastStrokeEnd;
+        this.stroke = {
+          start: prev,
+          last: sample,
+          peak: speed,
+          kinds: [prev.kind, sample.kind],
+          fired: false,
+          // waving: this stroke begins by turning back from a sizeable previous one
+          oscillating: !!e && e.reversal && t - e.t < 300 && e.dist > 0.06,
+          slowSince: null,
+          calm,
+          shaped,
+        };
+        this.tryFire(t, out, 1);
       }
       return;
     }
 
-    this.stillSince = null;
-    if (!this.armed) return;
-    if (!this.segment) {
-      this.segment = { start: { ...prev, pose: this.armedPose }, poses: [], peak: 0 };
-    }
-    const seg = this.segment;
-    seg.poses.push(kind);
-    seg.peak = Math.max(seg.peak, speed);
-    seg.last = sample;
-
-    if (t - seg.start.t > TIMING.swipeMaxDuration) {
-      // Too slow to be a deliberate swipe: this is just moving the hand around.
-      this.armed = false;
-      this.segment = null;
+    const s = this.stroke;
+    const dx = sample.x - s.start.x;
+    const dy = sample.y - s.start.y;
+    // turned back?
+    if (Math.hypot(dx, dy) > 0.03 && vx * dx + vy * dy < 0 && speed > STOP) {
+      this.endStroke(t, true, out, false);
+      // the reversal itself starts a new stroke
+      this.stroke = {
+        start: prev,
+        last: sample,
+        peak: speed,
+        kinds: [sample.kind],
+        fired: false,
+        oscillating: true,
+        slowSince: null,
+        calm: 0,
+        shaped: 0,
+      };
       return;
     }
-    this.trySwipe(t, sample, 1, out);
+    s.last = sample;
+    s.kinds.push(sample.kind);
+    s.peak = Math.max(s.peak, speed);
+    if (speed < STOP) {
+      s.slowSince ??= t;
+      if (t - s.slowSince >= 70) {
+        this.endStroke(t, false, out, false);
+        return;
+      }
+    } else s.slowSince = null;
+    this.tryFire(t, out, 1);
   }
 
-  /**
-   * The hand left the camera (or tracking dropped) in the middle of a sweep. On a laptop camera
-   * that is how most real swipes end, so judge the sweep on what was seen before it vanished.
-   */
-  private swipeOnExit(t: number, out: GestureEvent[]) {
-    const seg = this.segment;
-    if (!seg || !seg.last || !this.armed) return;
-    this.trySwipe(t, seg.last, 0.6, out);
-    this.segment = null;
-  }
+  /** `partial` < 1: the hand left the frame, accept a shorter (horizontal) sweep. */
+  private tryFire(t: number, out: GestureEvent[], partial: number) {
+    const s = this.stroke;
+    if (!s || s.fired || s.oscillating) return;
+    // A sweep starts from a calm hand (slow, not still). Waving starts already in motion.
+    if (s.calm < 160) return;
+    // ...and with the hand already open (or in the three-finger shape): opening the hand while
+    // moving it is waving, not sweeping.
+    if (s.shaped < 160) return;
+    if (t - s.start.t > TIMING.strokeMax) return;
+    // which hand shape carried the sweep? blur frames ('other') are tolerated
+    const counts = { palm: 0, three: 0, 'two-finger': 0, other: 0 };
+    for (const k of s.kinds) counts[k]++;
+    const kind: SwipeKind = counts.three >= counts.palm && counts.three >= counts['two-finger'] ? 'three' : counts['two-finger'] > counts.palm ? 'two-finger' : 'palm';
+    if (counts[kind] / s.kinds.length < 0.5) return;
+    const share = counts[kind] / s.kinds.length;
+    const th = this.thresholds(kind);
+    if (!this.config.enabled[th.id as 'swipeSpace']) return;
 
-  /** `partial` < 1 accepts a shorter sweep (used when the hand left the frame mid-swipe). */
-  private trySwipe(t: number, sample: Sample, partial: number, out: GestureEvent[]) {
-    const seg = this.segment;
-    if (!seg) return;
-    const kindPose = seg.start.pose;
-    if (kindPose !== 'open' && kindPose !== 'two') return;
-    // motion blur turns some frames into "other": only a clearly different pose breaks the swipe
-    const consistent = seg.poses.filter((p) => p === kindPose || p === 'other').length / seg.poses.length;
-    if (consistent < 0.6) return;
-
-    const id = kindPose === 'open' ? 'swipeSpace' : 'swipeTab';
-    if (!this.config.enabled[id]) return;
-    const sens = this.config.sensitivity[id];
-    const minDist = (1.5 - 0.6 * sens) * partial;
-    const minPeak = 8.5 - 3 * sens;
-
-    const scale = (seg.start.scale + sample.scale) / 2;
-    const dx = (sample.x - seg.start.x) / scale;
-    const dy = (sample.y - seg.start.y) / scale;
+    const dx = s.last.x - s.start.x;
+    const dy = s.last.y - s.start.y;
     let dir: SwipeDir | null = null;
-    if (Math.abs(dx) > minDist && Math.abs(dx) > 1.6 * Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
-    // Vertical sweeps never count when the hand left the frame: dropping the hand to reach the
-    // mouse looks exactly like that.
-    else if (kindPose === 'open' && partial === 1 && Math.abs(dy) > minDist * 0.9 && Math.abs(dy) > 1.6 * Math.abs(dx))
-      dir = dy > 0 ? null : 'up'; // down was too easy to trigger by lowering the hand: not a gesture
-    if (!dir || seg.peak < minPeak) return;
+    if (Math.abs(dx) >= th.dist * partial && Math.abs(dx) > 1.4 * Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
+    else if (partial === 1 && Math.abs(dy) >= th.dist * 0.9 && Math.abs(dy) > 1.4 * Math.abs(dx)) dir = dy > 0 ? 'down' : 'up';
+    if (!dir || s.peak < th.peak) return;
+    // average speed so far: a lazy-but-deliberate sweep, not a slow drift
+    const travelled = Math.max(Math.abs(dx), Math.abs(dy));
+    if (travelled / Math.max(0.05, (t - s.start.t) / 1000) < th.peak * 0.55) return;
+    // Dropping an open hand (to reach the mouse) is not a gesture: down only with three fingers,
+    // and vertical three-finger sweeps need the shape clearly visible.
+    if (dir === 'down' && kind !== 'three') return;
+    if ((dir === 'down' || dir === 'up') && kind === 'three' && share < 0.7) return;
+    // Waving: this sweep starts right after a sweep the other way (however that one ended).
+    const opp: Record<SwipeDir, SwipeDir> = { left: 'right', right: 'left', up: 'down', down: 'up' };
+    if (this.recent.some((r) => s.start.t - r.t < 450 && r.dir === opp[dir] && r.dist > 0.035)) return;
+    // The hand has just entered the picture: entering is not a sweep.
+    if (s.start.t - this.appearedAt < 300) return;
 
     const opposite: Record<SwipeDir, SwipeDir> = { left: 'right', right: 'left', up: 'down', down: 'up' };
-    if (this.lastSwipe && this.lastSwipe.dir === opposite[dir] && t - this.lastSwipe.t < TIMING.oppositeBlock) {
-      this.armed = false;
-      this.segment = null;
-      return;
+    if (this.lastSwipe) {
+      if (t - this.lastSwipe.t < TIMING.swipeRefractory) return;
+      if (this.lastSwipe.dir === opposite[dir] && t - this.lastSwipe.t < TIMING.oppositeBlock) {
+        s.fired = true; // the return stroke: swallow it
+        return;
+      }
     }
     if (t - this.lastAction < TIMING.actionCooldown) return;
-
-    out.push({ type: 'swipe', t, kind: kindPose === 'open' ? 'palm' : 'two-finger', dir });
+    out.push({ type: 'swipe', t, kind, dir });
+    s.fired = true;
     this.lastSwipe = { dir, t };
     this.lastAction = t;
-    this.armed = false;
-    this.segment = null;
+  }
+
+  private endStroke(t: number, reversal: boolean, out: GestureEvent[], exited: boolean) {
+    const s = this.stroke;
+    if (!s) return;
+    if (exited) this.tryFire(t, out, 0.6);
+    const dx = s.last.x - s.start.x;
+    const dy = s.last.y - s.start.y;
+    const horiz = Math.abs(dx) >= Math.abs(dy);
+    const counts = { palm: 0, three: 0, 'two-finger': 0, other: 0 };
+    for (const k of s.kinds) counts[k]++;
+    const kind = (Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] ?? 'other') as Stroke['kind'];
+    this.lastStroke = {
+      kind,
+      dist: horiz ? Math.abs(dx) : Math.abs(dy),
+      peak: s.peak,
+      dir: horiz ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up',
+      ms: s.last.t - s.start.t,
+    };
+    this.lastStrokeEnd = { t, reversal, dist: Math.hypot(dx, dy) };
+    this.recent.push({ t, dir: this.lastStroke.dir, dist: this.lastStroke.dist });
+    this.recent = this.recent.filter((r) => t - r.t < 1000);
+    this.stroke = null;
+    if (exited) this.prev = null;
   }
 }

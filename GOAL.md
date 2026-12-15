@@ -1,45 +1,32 @@
-# GOAL — Gesto, fase 2: una marca al nivel de Wispr Flow y Goldfish
+# GOAL — Gesto, fase 3: moverse por el Mac como con un trackpad, en el aire
 
-Gesto ya funciona (fase 1, abajo). Ahora tiene que **parecer** un producto de primera:
-que alguien que vea el vídeo en X, la web o la app abierta piense "esto lo ha hecho un
-equipo como el de Wispr Flow o Goldfish", no "un proyecto de fin de semana".
+La fase 2 (marca) está aparcada; lo que hay hecho de marca se queda.
 
-Referencias (vistas en el navegador, no copiadas): **Wispr Flow** — fondo crema, serif
-editorial con cursiva expresiva ("Don't type, *just speak.*"), paleta propia (verde
-profundo + lila), píldoras redondeadas, texto que fluye animado, tono cálido y humano.
-**Goldfish** — blanco limpio, serif con acento naranja en cursiva, mascota con glow,
-mockup del producto en contexto, botones negros sólidos, bloque final de color.
+## Principio
+Gestos **naturales**, no posturas de examen. Se mide lo que define cada gesto (cuánto y
+qué rápido se mueve la palma en el encuadre de la cámara, en qué dirección) y se tolera todo
+lo demás (dedos relajados, imagen movida, la mano saliendo del encuadre). Los umbrales se
+**calibran con la mano del usuario**, no con números fijos.
 
-Validación: capturas de cada pieza (web en escritorio y móvil, app en claro y oscuro,
-isla, icono, .dmg), comparadas lado a lado con las referencias; CI en verde.
+## Objetivos
+- [ ] 1. **Cambiar de escritorio con la mano abierta, fiable de verdad.** Detector nuevo:
+  recorrido y velocidad de la palma (muñeca + nudillos) respecto al encuadre, sin quietud
+  previa obligatoria, sin postura perfecta, funciona si la mano sale del encuadre, ignora la
+  vuelta de la mano y los saludos.
+- [ ] 2. **Gestos de trackpad con tres dedos en el aire** (índice, corazón y anular):
+  arriba → Mission Control · abajo → ventanas de la app (App Exposé) · izquierda/derecha →
+  escritorios.
+- [ ] 3. **Apuntar y seleccionar**: con el índice extendido el cursor sigue al dedo
+  (suavizado, sin temblor); un 👌 (OK) mientras apuntas hace clic. Sirve para elegir una
+  ventana en Mission Control o pulsar un botón grande.
+- [ ] 4. **Calibración personal** en el onboarding y en Ajustes: 3 barridos y 3 «tres dedos
+  arriba» del usuario fijan sus umbrales (amplitud y velocidad reales × margen).
+- [ ] 5. **Sin disparos por accidente**: con movimiento normal (teclear, coger el ratón,
+  gesticular, saludar, recolocarse) no pasa nada.
+- [ ] 6. **Probado** con grabaciones sintéticas variadas (velocidades 0,2–0,7 s, dedos
+  relajados, salida del encuadre, imagen movida), con landmarks reales de MediaPipe y en un
+  Mac real (CI: el cursor se mueve y el clic llega a una app nativa).
+- [ ] 7. **Práctica y ayuda** actualizadas: cada gesto con su explicación y su animación.
 
-## Identidad
-- [ ] 1. **Concepto de marca escrito** (`brand/BRAND.md`): qué es Gesto en una frase, personalidad, voz y tono (botones, errores, onboarding), qué NO es.
-- [ ] 2. **Logotipo y símbolo** propios y memorables (no el "›·" actual): versiones color, monocromo y sobre oscuro; legible a 16 px (barra de menús) y a 1024 px (icono).
-- [ ] 3. **Paleta y tipografía propias**: un color de marca inconfundible + neutros cálidos + un acento; pareja tipográfica display + texto; tokens compartidos por app, web y assets.
-- [ ] 4. **Icono de app** de nivel App Store (capas, luz, profundidad; legible en Dock y Launchpad), coherente con el símbolo.
-- [ ] 5. **Elemento gráfico firma** (como el pez de Goldfish o la línea de texto de Wispr Flow) que haga reconocible a Gesto de un vistazo, animado.
-
-## Producto
-- [ ] 6. **App con la nueva marca**: onboarding, ajustes, isla y menú de la barra con los tokens nuevos; microcopy con la voz de la marca; claro y oscuro impecables.
-- [ ] 7. **Isla con personalidad**: animaciones de estado propias (mano detectada, Fn pulsada, enviado, pestaña), no genéricas.
-- [ ] 8. **Sonidos de marca** coherentes y discretos (o ninguno, justificado).
-
-## Lanzamiento
-- [ ] 9. **Web nueva** a la altura de las referencias: hero con frase memorable, demo en contexto (pellizco → Fn → tu app de dictado escribe), "funciona con tu app de dictado", privacidad, FAQ, CTA final; impecable en móvil.
-- [ ] 10. **Kit de lanzamiento**: tarjeta social, GIF/vídeo de 15 s para X con la historia (texto sobre Harvard a confirmar por el autor), capturas para README y Product Hunt.
-- [ ] 11. **README y .dmg** con la nueva marca.
-- [ ] 12. **Revisión final lado a lado** con Wispr Flow y Goldfish, con la lista de diferencias corregidas.
-
----
-
-## Fase 1 — completada y verificada
-
-Evidencia en CI y en Macs reales de GitHub (Apple M1):
-
-- **Gestos**: pellizco → **mantiene Fn** para la app de dictado del usuario (Wispr Flow, Superwhisper, Dictado de macOS); modo "pulsar": un toque de Fn. Pulgar → Return. Dos dedos → ⌘⇧] / ⌘⇧[. Mano abierta → escritorios / Mission Control. *E2E en Mac real: 9/9* (Fn mantenida y en toque, Return, pestañas, inserción, ⌘Z, portapapeles).
-- **Motor**: 0,5 % falsos positivos, 98 % aciertos, latencia p95 ≤ 133 ms en 24 min de grabaciones; validado además con landmarks de MediaPipe sobre fotos reales de manos (38 tests).
-- **Consumo** medido en Apple M1: reposo ≈ 0 %, alguien delante sin mano 1,9 % (el workflow falla si supera el 5 %).
-- **App nativa**: barra de menús sin Dock, icono con estados, isla tipo notch con vibrancy y SF Symbols, onboarding < 60 s, ajustes, pausa automática, apps excluidas; solo 2 permisos (Cámara y Accesibilidad), nunca usa el micrófono.
-- **Distribución**: binario universal y .dmg en Releases, updater firmado, notarización preparada. *E2E en Mac real*: `install.sh` y Homebrew instalan sin cuarentena, la app arranca y lanza su helper, desinstalación limpia.
-- **CI** de macOS sin errores ni avisos propios. Landing en https://mpchachi.github.io/gesto/.
+**Métrica de éxito:** en las grabaciones, ≥ 98 % de gestos reconocidos y ≤ 1 disparo
+accidental cada 10 min de uso normal. El CI se lanza en segundo plano: no se espera parado.

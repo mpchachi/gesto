@@ -15,13 +15,15 @@ export interface Settings {
   showOverlay: boolean;
   sounds: boolean;
   cameraId: string | null;
+  /** Personal sweep calibration (frame heights, frame heights/s), from Ajustes › Practicar. */
+  calibration: { dist: number; peak: number } | null;
 }
 
 export const DEFAULTS: Settings = {
   onboarded: false,
   // The two-finger tab swipe proved hard to perform and rarely useful: off by default.
-  enabled: { pinch: true, thumbsUp: true, swipeTab: false, swipeSpace: true },
-  sensitivity: { pinch: 0.5, thumbsUp: 0.5, swipeTab: 0.5, swipeSpace: 0.5 },
+  enabled: { pinch: true, thumbsUp: true, swipeTab: false, swipeSpace: true, swipeThree: true, pointer: true },
+  sensitivity: { pinch: 0.5, thumbsUp: 0.5, swipeTab: 0.5, swipeSpace: 0.5, swipeThree: 0.5, pointer: 0.5 },
   dictationMode: 'hold',
   naturalSwipe: true,
   pauseShortcut: 'Alt+Command+G',
@@ -30,6 +32,7 @@ export const DEFAULTS: Settings = {
   showOverlay: true,
   sounds: true,
   cameraId: null,
+  calibration: null,
 };
 
 const KEY = 'gesto.settings.v1';

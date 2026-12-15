@@ -42,10 +42,10 @@ describe('classifier on real MediaPipe landmarks', () => {
     const hand = o.hands[0];
     const engine = new GestureEngine({ mirror: false });
     const frames: Frame[] = [];
-    // still for 300 ms, then a fast 250 ms sweep to the left
-    for (let i = 0; i <= 25; i++) {
+    // in view for 500 ms, then a fast 250 ms sweep to the left
+    for (let i = 0; i <= 32; i++) {
       const t = i * 33;
-      const dx = t < 300 ? 0 : -Math.min(1, (t - 300) / 250) * 0.35;
+      const dx = t < 500 ? 0 : -Math.min(1, (t - 500) / 250) * 0.35;
       frames.push({ t, hand: hand.map((p) => ({ ...p, x: p.x + dx })), aspect: o.w / o.h });
     }
     const swipes = frames.flatMap((f) => engine.push(f)).filter((e) => e.type === 'swipe');

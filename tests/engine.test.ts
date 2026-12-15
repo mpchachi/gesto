@@ -63,7 +63,7 @@ describe('gesture engine — scripted single gestures', () => {
     const P = new Performer(10).hold(400).pinchHold(800).thumbsUp().swipe('palm', 'left');
     const e = new GestureEngine({
       mirror: false,
-      enabled: { pinch: false, thumbsUp: false, swipeTab: false, swipeSpace: false },
+      enabled: { pinch: false, thumbsUp: false, swipeTab: false, swipeSpace: false, swipeThree: false, pointer: false },
     });
     const acts = P.render().flatMap((f) => e.push(f)).filter((x) => x.type !== 'hand');
     expect(acts).toEqual([]);

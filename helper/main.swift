@@ -204,6 +204,31 @@ func postFn(_ down: Bool) -> Bool {
   e.post(tap: .cghidEventTap)
   return true
 }
+// MARK: - Pointer
+
+/// Moves the real cursor. x, y are 0..1 across the main display (top-left origin).
+func moveCursor(_ x: Double, _ y: Double) -> Bool {
+  let b = CGDisplayBounds(CGMainDisplayID())
+  let p = CGPoint(x: b.origin.x + CGFloat(min(1, max(0, x))) * (b.width - 1),
+                  y: b.origin.y + CGFloat(min(1, max(0, y))) * (b.height - 1))
+  // A real mouse-moved event (not a warp), so hover effects and Mission Control react.
+  guard let e = CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: .mouseMoved,
+                        mouseCursorPosition: p, mouseButton: .left) else { return false }
+  e.post(tap: .cghidEventTap)
+  return true
+}
+
+/// Left click where the cursor is.
+func clickHere() -> Bool {
+  let src = CGEventSource(stateID: .hidSystemState)
+  let p = CGEvent(source: nil)?.location ?? .zero
+  guard let down = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: p, mouseButton: .left),
+        let up = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left) else { return false }
+  down.post(tap: .cghidEventTap)
+  up.post(tap: .cghidEventTap)
+  return true
+}
+
 // MARK: - SF Symbols
 
 /// Renders an SF Symbol to a PNG (black on transparent), used by the web UI as a CSS mask so it
@@ -324,6 +349,14 @@ func handle(_ msg: [String: Any]) {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
       postFn(false) ? reply(id) : fail(id, "fn")
     }
+  case "mouseMove":
+    guard AXIsProcessTrusted() else { return fail(id, "accessibility") }
+    let x = msg["x"] as? Double ?? 0.5
+    let y = msg["y"] as? Double ?? 0.5
+    moveCursor(x, y) ? reply(id) : fail(id, "mouse")
+  case "click":
+    guard AXIsProcessTrusted() else { return fail(id, "accessibility") }
+    clickHere() ? reply(id) : fail(id, "mouse")
   case "symbol":
     let name = msg["name"] as? String ?? ""
     let size = msg["size"] as? Double ?? 32

@@ -69,6 +69,12 @@ send '{"id":31,"cmd":"fn","down":false}' 0.6
 send '{"id":32,"cmd":"fnTap"}' 0.8
 [ "$(field fnDown)" = "2" ] && [ "$(field fnUp)" = "2" ] && ok "pellizco en modo pulsar: un toque de Fn" || ko "Fn toque (down=$(field fnDown) up=$(field fnUp))"
 
+# Pointer: move the real cursor onto the button and click it (point + OK)
+BX=$(field buttonX); BY=$(field buttonY)
+send "{\"id\":40,\"cmd\":\"mouseMove\",\"x\":$BX,\"y\":$BY}" 0.6
+send '{"id":41,"cmd":"click"}' 0.8
+[ "$(field clicks)" = "1" ] && ok "apuntar + OK: el cursor llega al botón y el clic se registra" || ko "puntero/clic (clicks=$(field clicks), botón en $BX,$BY)"
+
 echo
 echo "Respuestas del helper:"
 grep -E '"id":1[0-4],|"id":2[01],' /tmp/gesto-out | cut -c1-220 || true

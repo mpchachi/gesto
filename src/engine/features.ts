@@ -117,6 +117,8 @@ export function classifyPose(f: Features): Pose {
   const notExtended = i < 0.62 && m < 0.62 && r < 0.62 && p < 0.62;
   if (notExtended && f.thumb > 0.6 && f.thumbUpAngle < 40 && f.thumbAbove > 0.35) return 'thumbsUp';
   if (i > EXT && m > EXT && r > EXT && p > EXT && f.thumb > 0.45) return 'open';
+  // three fingers (trackpad-style): ring clearly out, pinky clearly folded — a relaxed hand is neither
+  if (i > EXT && m > EXT && r > 0.78 && p < 0.3) return 'three';
   if (i > EXT && m > EXT && r < CURL && p < CURL) return 'two';
   if (i > EXT && m < CURL && r < CURL && p < CURL) return 'point';
   if (allCurled) return 'fist';

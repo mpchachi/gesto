@@ -48,6 +48,7 @@ export const POSES: Record<string, Pick<HandParams, 'curl' | 'thumbCurl' | 'pinc
   fist: { curl: [1, 1, 1, 1], thumbCurl: 1, pinch: 0, roll: 0, yaw: 5 },
   point: { curl: [0.02, 1, 1, 1], thumbCurl: 0.85, pinch: 0, roll: 0, yaw: 5 },
   two: { curl: [0.03, 0.03, 1, 1], thumbCurl: 0.85, pinch: 0, roll: 0, yaw: 0 },
+  three: { curl: [0.03, 0.03, 0.05, 1], thumbCurl: 0.85, pinch: 0, roll: 0, yaw: 0 },
   pinchOk: { curl: [0.36, 0.12, 0.15, 0.18], thumbCurl: 0.2, pinch: 1, roll: 0, yaw: 8 },
   pinchClosed: { curl: [0.4, 0.62, 0.7, 0.75], thumbCurl: 0.2, pinch: 1, roll: 0, yaw: 8 },
   thumbsUp: { curl: [1, 1, 1, 1], thumbCurl: 0, pinch: 0, roll: 90, yaw: 0, pitch: 45, thumbAngle: 0.2 },

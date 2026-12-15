@@ -11,6 +11,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
   var prevTab = 0
   var fnDown = 0
   var fnUp = 0
+  var clicks = 0
+  var button: NSButton!
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let menu = NSMenu()
@@ -44,11 +46,17 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 500, height: 300),
                       styleMask: [.titled, .closable], backing: .buffered, defer: false)
     window.title = "Gesto E2E target"
-    textView = NSTextView(frame: window.contentView!.bounds)
+    let container = NSView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
+    textView = NSTextView(frame: NSRect(x: 0, y: 70, width: 500, height: 230))
     textView.isRichText = false
     textView.allowsUndo = true
     textView.delegate = self
-    window.contentView = textView
+    container.addSubview(textView)
+    // a big button for the pointer + click test
+    button = NSButton(title: "Clic aquí", target: self, action: #selector(clicked))
+    button.frame = NSRect(x: 150, y: 12, width: 200, height: 44)
+    container.addSubview(button)
+    window.contentView = container
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(textView)
     NSApp.activate(ignoringOtherApps: true)
@@ -63,9 +71,19 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     save()
   }
 
+  @objc func clicked() { clicks += 1; save() }
   @objc func showNext() { nextTab += 1; save() }
   @objc func showPrev() { prevTab += 1; save() }
   func textDidChange(_ notification: Notification) { save() }
+
+  /// Button centre, normalized to the main display with a top-left origin (what the helper takes).
+  func buttonCenter() -> CGPoint {
+    guard let screen = NSScreen.screens.first, button != nil else { return .zero }
+    let inWindow = button.convert(button.bounds, to: nil)
+    let r = window.convertToScreen(inWindow)
+    let f = screen.frame
+    return CGPoint(x: (r.midX - f.minX) / f.width, y: (f.maxY - r.midY) / f.height)
+  }
 
   func save() {
     let state: [String: Any] = [
@@ -74,6 +92,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextViewDelegate {
       "prevTab": prevTab,
       "fnDown": fnDown,
       "fnUp": fnUp,
+      "clicks": clicks,
+      "buttonX": buttonCenter().x,
+      "buttonY": buttonCenter().y,
       "active": NSApp.isActive,
     ]
     if let data = try? JSONSerialization.data(withJSONObject: state) {

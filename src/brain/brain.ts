@@ -21,7 +21,8 @@ export type ActionKind =
   | 'space-next'
   | 'space-prev'
   | 'mission-control'
-  | 'app-windows';
+  | 'app-windows'
+  | 'click';
 
 export interface ActionFeedback {
   kind: ActionKind;
@@ -33,6 +34,8 @@ export interface BrainCallbacks {
   onFrame?(frame: Frame, state: EngineState, smoothed: Pt[] | null): void;
   onGesture?(e: GestureEvent): void;
   onAction?(a: ActionFeedback): void;
+  /** cursor position (0..1) while pointing, null when pointing ends */
+  onPointer?(p: { x: number; y: number } | null): void;
 }
 
 const COMBOS: Partial<Record<ActionKind, string>> = {
@@ -145,7 +148,22 @@ export class Brain {
         }
         break;
       }
+      case 'pointer':
+        this.cb.onPointer?.(e.active ? { x: e.x, y: e.y } : null);
+        if (this.mode === 'live' && e.active && !this.excluded()) this.moveCursor(e.x, e.y, e.t);
+        break;
+      case 'click':
+        void this.perform('click');
+        break;
     }
+  }
+
+  private lastMove = 0;
+  /** At most ~60 cursor updates per second reach the helper. */
+  private moveCursor(x: number, y: number, t: number) {
+    if (t - this.lastMove < 15) return;
+    this.lastMove = t;
+    helper('mouseMove', { x, y }).catch(() => {});
   }
 
   private async perform(kind: ActionKind) {
@@ -155,7 +173,8 @@ export class Brain {
     }
     if (this.excluded()) return;
     try {
-      await helper('key', { combo: COMBOS[kind] });
+      if (kind === 'click') await helper('click');
+      else await helper('key', { combo: COMBOS[kind] });
       this.cb.onAction?.({ kind });
     } catch (err) {
       this.cb.onAction?.({ kind, error: (err as Error).message });
@@ -208,4 +227,5 @@ export const ACTION_LABEL: Record<ActionKind, { text: string; symbol: string }> 
   'space-prev': { text: 'Escritorio anterior', symbol: 'rectangle.lefthalf.inset.filled.arrow.left' },
   'mission-control': { text: 'Mission Control', symbol: 'rectangle.3.group' },
   'app-windows': { text: 'Ventanas de la app', symbol: 'macwindow.on.rectangle' },
+  click: { text: 'Clic', symbol: 'cursorarrow.click' },
 };

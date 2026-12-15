@@ -20,18 +20,33 @@ export interface Frame {
   aspect?: number;
 }
 
-export type GestureId = 'pinch' | 'thumbsUp' | 'swipeTab' | 'swipeSpace';
+export type GestureId = 'pinch' | 'thumbsUp' | 'swipeTab' | 'swipeSpace' | 'swipeThree' | 'pointer';
 
 export type SwipeDir = 'left' | 'right' | 'up' | 'down';
+export type SwipeKind = 'two-finger' | 'palm' | 'three';
+
+/** A finished sweep of the hand, as measured (used for personal calibration). */
+export interface Stroke {
+  kind: SwipeKind | 'other';
+  /** dominant-axis travel, in frame heights */
+  dist: number;
+  /** peak speed, frame heights per second */
+  peak: number;
+  dir: SwipeDir;
+  ms: number;
+}
 
 export type GestureEvent =
   | { type: 'pinch-start'; t: number }
   | { type: 'pinch-end'; t: number; cancelled: boolean }
   | { type: 'thumbs-up'; t: number }
-  | { type: 'swipe'; t: number; kind: 'two-finger' | 'palm'; dir: SwipeDir }
+  | { type: 'swipe'; t: number; kind: SwipeKind; dir: SwipeDir }
+  /** pointer mode: index fingertip mapped to the screen (0..1), mirrored to the user's view */
+  | { type: 'pointer'; t: number; x: number; y: number; active: boolean }
+  | { type: 'click'; t: number }
   | { type: 'hand'; t: number; present: boolean };
 
-export type Pose = 'none' | 'open' | 'two' | 'fist' | 'point' | 'thumbsUp' | 'pinch' | 'other';
+export type Pose = 'none' | 'open' | 'two' | 'three' | 'fist' | 'point' | 'thumbsUp' | 'pinch' | 'other';
 
 export interface EngineConfig {
   /** Flip X so directions are from the user's point of view (front camera). */
@@ -39,6 +54,8 @@ export interface EngineConfig {
   enabled: Record<GestureId, boolean>;
   /** 0 = strict (fewer false positives), 1 = loose (triggers more easily). */
   sensitivity: Record<GestureId, number>;
+  /** Personal calibration from the user's own sweeps (overrides the default thresholds). */
+  calibration?: { dist: number; peak: number } | null;
 }
 
 export interface EngineState {
@@ -49,6 +66,8 @@ export interface EngineState {
   pinching: boolean;
   /** Palm center in user space (0..1), for overlay visuals. */
   center: { x: number; y: number } | null;
+  /** Pointer mode active (index finger pointing). */
+  pointing: boolean;
 }
 
 export const LM = {
@@ -87,6 +106,7 @@ export const HAND_CONNECTIONS: [number, number][] = [
 
 export const DEFAULT_CONFIG: EngineConfig = {
   mirror: true,
-  enabled: { pinch: true, thumbsUp: true, swipeTab: true, swipeSpace: true },
-  sensitivity: { pinch: 0.5, thumbsUp: 0.5, swipeTab: 0.5, swipeSpace: 0.5 },
+  enabled: { pinch: true, thumbsUp: true, swipeTab: true, swipeSpace: true, swipeThree: true, pointer: true },
+  sensitivity: { pinch: 0.5, thumbsUp: 0.5, swipeTab: 0.5, swipeSpace: 0.5, swipeThree: 0.5, pointer: 0.5 },
+  calibration: null,
 };
