@@ -99,3 +99,34 @@ describe('pointer and click', () => {
     expect(evs.filter((e) => e.type === 'click')).toHaveLength(0);
   });
 });
+
+describe('personal calibration', () => {
+  it("a lazy sweeper's own sweeps calibrate the engine, after which their sweeps are recognised", () => {
+    const lazy = (seed: number) => {
+      const P = new Performer(seed, { size: 0.16, x: 0.6, y: 0.55 });
+      P.hold(500).pose('open', 200).hold(250, 0.05).moveTo(0.6 - 0.15, 0.56, 560).hold(500);
+      return P.render(30, { noise: 0.003, dropout: 0 });
+    };
+    const count = (cal: { dist: number; peak: number } | null, seed: number) => {
+      const e = new GestureEngine({ mirror: false, calibration: cal });
+      return lazy(seed).flatMap((f) => e.push(f)).filter((x) => x.type === 'swipe').length;
+    };
+    // default thresholds: these slow, short sweeps mostly do not count
+    const before = [1, 2, 3, 4, 5].map((s) => count(null, s)).reduce((a, b) => a + b, 0);
+    // calibration exactly as Ajustes ? Practicar does it
+    const measured = [11, 12, 13].map((s) => {
+      const e = new GestureEngine({ mirror: false });
+      lazy(s).forEach((f) => e.push(f));
+      return e.lastStroke!;
+    });
+    const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[1];
+    const cal = {
+      dist: Math.min(0.25, Math.max(0.08, med(measured.map((m) => m.dist)) * 0.6)),
+      peak: Math.min(1.2, Math.max(0.4, med(measured.map((m) => m.peak)) * 0.5)),
+    };
+    const after = [1, 2, 3, 4, 5].map((s) => count(cal, s)).reduce((a, b) => a + b, 0);
+    console.log('lazy sweeps recognised: default', before, '/5 ? calibrated', after, '/5', cal);
+    expect(after).toBe(5);
+    expect(after).toBeGreaterThan(before);
+  });
+});

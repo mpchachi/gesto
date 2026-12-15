@@ -88,3 +88,21 @@ describe('classifier on real MediaPipe landmarks', () => {
     expect(engine.state.pose).toBe('two');
   });
 });
+
+describe('pointer on a real hand', () => {
+  it('a real pointing hand activates the pointer and moves the cursor with the fingertip', () => {
+    const s = samples.pointing_up;
+    const engine = new GestureEngine({ mirror: true });
+    const evs = Array.from({ length: 30 }, (_, i) => ({
+      t: i * 33,
+      // the hand drifts to the right over one second
+      hand: s.hand.map((p) => ({ ...p, x: p.x + i * 0.004 })),
+      aspect: s.w / s.h,
+    })).flatMap((f) => engine.push(f));
+    const ptr = evs.filter((e): e is Extract<typeof e, { type: 'pointer' }> => e.type === 'pointer' && e.active);
+    expect(ptr.length).toBeGreaterThan(15);
+    // image x grows ? mirrored user view moves left
+    expect(ptr[ptr.length - 1].x).toBeLessThan(ptr[0].x);
+    expect(evs.some((e) => e.type === 'click' || e.type === 'pinch-start' || e.type === 'swipe')).toBe(false);
+  });
+});

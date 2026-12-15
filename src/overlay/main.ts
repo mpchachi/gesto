@@ -97,6 +97,8 @@ ring.innerHTML =
   '<circle cx="10" cy="10" r="7.5" class="track"/><circle cx="10" cy="10" r="7.5" class="fill" pathLength="100"/><circle cx="10" cy="10" r="3" class="dot"/>';
 
 const handIcon = icon('hand.raised.fill', { size: 15, className: 'hand' });
+const pointerIcon = icon('hand.point.up.left.fill', { size: 15, className: 'accent' });
+let pointingNow = false;
 const wave = document.createElement('canvas');
 wave.className = 'wave';
 const transcript = document.createElement('div');
@@ -113,7 +115,7 @@ function render() {
   body.replaceChildren();
   switch (state) {
     case 'presence':
-      left.append(handIcon);
+      left.append(pointingNow ? pointerIcon : handIcon);
       right.append(ring);
       break;
     case 'dictating': {
@@ -206,6 +208,10 @@ function onFrame(st: EngineState) {
         setAlpha(true);
         setState('presence');
       }
+    }
+    if (st.pointing !== pointingNow) {
+      pointingNow = st.pointing;
+      if (state === 'presence') render();
     }
     ring.style.setProperty('--p', String(Math.round(st.pinchStrength * 100)));
     ring.classList.toggle('on', st.pinching);

@@ -16,6 +16,12 @@ const FALLBACK: Record<string, string> = {
     '<path d="M3 10h3.4v11H3zM8.4 21V10.2l4.3-6.5c.6-.9 2.1-.6 2.2.5.1.6 0 1.2-.2 1.8L13.6 9H19c1.3 0 2.2 1.2 1.9 2.4l-1.8 7.6c-.3 1.2-1.3 2-2.5 2z" fill="currentColor"/>',
   'hand.draw':
     '<path d="M4 12h12m0 0-4-4m4 4-4 4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  'hand.raised.fingers.spread':
+    '<path d="M7 12V6.5M10.3 11V4M13.7 11V4.5M17 12.5V8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 12.5c0 5 2.6 8 6.5 8s6.5-3 6.5-7.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+  'hand.point.up.left.fill':
+    '<path d="M9 13V4.5a1.5 1.5 0 0 1 3 0V11h.5a1.3 1.3 0 0 1 2.6 0v.5a1.3 1.3 0 0 1 2.6.4v.6a1.3 1.3 0 0 1 2.3.9V15c0 3.9-2.8 6-6.3 6h-1.2c-2 0-3.3-.8-4.6-2.6L5.3 15a1.4 1.4 0 0 1 2.3-1.6z" fill="currentColor"/>',
+  'cursorarrow.click':
+    '<path d="M9 8l9 4-4 1.3L12.7 17z" fill="currentColor"/><path d="M6 3.5 7 5.5M3 7l2 .8M3.5 11l2-.6M9.5 3l-.2 2.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   'rectangle.3.group':
     '<rect x="3" y="4" width="8" height="7" rx="1.6" fill="currentColor"/><rect x="13" y="4" width="8" height="7" rx="1.6" fill="currentColor"/><rect x="7" y="13" width="10" height="7" rx="1.6" fill="currentColor"/>',
   waveform:

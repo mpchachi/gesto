@@ -173,17 +173,64 @@ const SECTIONS: Record<Section, (cleanup: Cleanup) => Node[]> = {
       void c.offsetWidth;
       c.classList.add('hit');
     };
+    // ── personal calibration: the user's own sweeps set the thresholds ──
+    const NEED = 3;
+    let calibrating = false;
+    let taken: { dist: number; peak: number }[] = [];
+    let seen: unknown = null;
+    const calStatus = h('div', { class: 'row-sub' });
+    const calButton = button('Calibrar mis barridos', () => {
+      calibrating = true;
+      taken = [];
+      calButton.disabled = true;
+      calStatus.textContent = `Haz ${NEED} barridos a un lado con la mano abierta, como lo harías normalmente. 0/${NEED}`;
+    });
+    const describeCal = () => {
+      const c = S().calibration;
+      calStatus.textContent = c
+        ? `Calibrado a tu mano: recorrido mínimo ${(c.dist * 100).toFixed(0)} % de la imagen, velocidad ${c.peak.toFixed(2)}.`
+        : 'Usando valores por defecto. Calibra si algún barrido no se reconoce.';
+    };
+    describeCal();
+    const pollStroke = () => {
+      const st = session.brain.engine.lastStroke;
+      if (!calibrating || !st || st === seen) return;
+      seen = st;
+      if ((st.dir !== 'left' && st.dir !== 'right') || st.dist < 0.08 || st.peak < 0.3) return;
+      taken.push({ dist: st.dist, peak: st.peak });
+      calStatus.textContent = `Bien. ${taken.length}/${NEED}`;
+      if (taken.length >= NEED) {
+        const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+        // thresholds well below the user's own typical sweep, within sane bounds
+        const dist = Math.min(0.25, Math.max(0.08, med(taken.map((x) => x.dist)) * 0.6));
+        const peak = Math.min(1.2, Math.max(0.4, med(taken.map((x) => x.peak)) * 0.5));
+        set({ calibration: { dist, peak } });
+        calibrating = false;
+        calButton.disabled = false;
+        calButton.textContent = 'Volver a calibrar';
+        describeCal();
+      }
+    };
     const session = new PracticeSession({
+      onFrame: () => pollStroke(),
       onGesture: (e) => {
         if (e.type === 'pinch-start') hit('pinch');
         if (e.type === 'thumbs-up') hit('thumbsUp');
-        if (e.type === 'swipe') hit(e.kind === 'palm' ? 'swipeSpace' : 'swipeTab', e.dir === 'left' ? '←' : e.dir === 'right' ? '→' : e.dir === 'up' ? '↑' : '↓');
+        if (e.type === 'swipe') hit(e.kind === 'palm' ? 'swipeSpace' : e.kind === 'three' ? 'swipeThree' : 'swipeTab', e.dir === 'left' ? '←' : e.dir === 'right' ? '→' : e.dir === 'up' ? '↑' : '↓');
+        if (e.type === 'click') hit('pointer');
       },
     });
     void session.start().catch(() => {});
     return [
       h('p', { class: 'intro' }, 'Haz cada gesto frente a la cámara. Aquí no se pulsa nada en otras apps: es solo para practicar.'),
       h('div', { class: 'practice' }, h('div', { class: 'practice-cam' }, session.view), h('div', { class: 'practice-cards' }, ...cards)),
+      group(
+        'Calibración',
+        [
+          row(h('span', {}, 'Ajustar a tu mano', calStatus), h('div', { class: 'row-actions' }, calButton, button('Restablecer', () => (set({ calibration: null }), describeCal()), 'plain'))),
+        ],
+        'Gesto mide la amplitud y la velocidad de tus barridos y ajusta los umbrales a ellas.',
+      ),
     ];
   },
 

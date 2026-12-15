@@ -67,7 +67,8 @@ export function onboarding(root: HTMLElement, onFinish: () => void) {
         onGesture: (e: GestureEvent) => {
           if (e.type === 'pinch-start') flash('pinch');
           if (e.type === 'thumbs-up') flash('thumbsUp');
-          if (e.type === 'swipe') flash(e.kind === 'palm' ? 'swipeSpace' : 'swipeTab');
+          if (e.type === 'swipe') flash(e.kind === 'palm' ? 'swipeSpace' : e.kind === 'three' ? 'swipeThree' : 'swipeTab');
+          if (e.type === 'click') flash('pointer');
         },
       },
       { demo: true },

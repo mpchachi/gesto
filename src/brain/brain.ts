@@ -82,7 +82,7 @@ export class Brain {
 
   private applySettings(s: Settings) {
     this.s = s;
-    this.engine.setConfig({ enabled: { ...s.enabled }, sensitivity: { ...s.sensitivity } });
+    this.engine.setConfig({ enabled: { ...s.enabled }, sensitivity: { ...s.sensitivity }, calibration: s.calibration });
   }
 
   setMirror(mirror: boolean) {
