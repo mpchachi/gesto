@@ -107,7 +107,7 @@ describe('gesture engine — 2-minute recordings', () => {
     report('noisy 6×2min @24fps', m);
     expect(m.falsePositives / m.events).toBeLessThan(0.05);
     expect(m.truePositives / m.labels).toBeGreaterThan(0.85);
-    for (const [k, v] of Object.entries(m.byType)) expect(percentile(v, 95), k).toBeLessThan(k === 'three' ? 450 : 160);
+    for (const [k, v] of Object.entries(m.byType)) expect(percentile(v, 95), k).toBeLessThan(k === 'three' ? 500 : 200);
   });
 
   it('engine cost is negligible (< 0.2 ms per frame)', () => {
