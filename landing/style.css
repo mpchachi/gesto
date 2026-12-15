@@ -499,10 +499,10 @@ section {
   padding: 120px 24px 0;
 }
 .gestures .cards {
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 16px;
 }
 .card {

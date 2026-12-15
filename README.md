@@ -39,7 +39,9 @@ o descarga [`Gesto_universal.dmg`](https://github.com/mpchachi/gesto/releases/la
 | 🤏 **Pellizca** (mantén) | Dictar con **tu** app (Wispr Flow, Superwhisper, Dictado de macOS) | mantiene Fn / 🌐 |
 | 👍 **Pulgar arriba** | Enviar | `Return` |
 | 🖐️ **Mano abierta** y desliza ← → | Escritorio siguiente / anterior | `⌃→` / `⌃←` |
-| 🖐️ **Mano abierta** hacia arriba / abajo | Mission Control / ventanas de la app | `⌃↑` / `⌃↓` |
+| 🖐️ **Mano abierta** hacia arriba | Mission Control | `⌃↑` |
+| 🤟 **Tres dedos** arriba / abajo / lados | Mission Control / ventanas de la app / escritorios | `⌃↑` / `⌃↓` / `⌃←→` |
+| ☝️ **Apunta** y 👌 | el cursor sigue al índice; el OK hace clic | ratón |
 
 Todo es configurable: sensibilidad por gesto, activar o desactivar cada uno, dirección natural o clásica, modo de dictado *mantener* o *alternar*, apps excluidas y atajo global de pausa (`⌥⌘G`).
 
