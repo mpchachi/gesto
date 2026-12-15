@@ -29,7 +29,7 @@ export function evaluate(frames: Frame[], labels: Label[], config: Partial<Engin
   for (const f of frames) events.push(...engine.push(f));
   const elapsed = performance.now() - t0;
 
-  const actionable = events.filter((e) => e.type === 'pinch-start' || e.type === 'thumbs-up' || e.type === 'swipe');
+  const actionable = events.filter((e) => e.type === 'pinch-start' || e.type === 'thumbs-up' || e.type === 'swipe' || e.type === 'three');
   const used = new Set<Label>();
   const latencies: number[] = [];
   const byType: Record<string, number[]> = {};

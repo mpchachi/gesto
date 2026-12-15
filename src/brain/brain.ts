@@ -22,6 +22,7 @@ export type ActionKind =
   | 'space-prev'
   | 'mission-control'
   | 'app-windows'
+  | 'mission-exit'
   | 'click';
 
 export interface ActionFeedback {
@@ -45,6 +46,7 @@ const COMBOS: Partial<Record<ActionKind, string>> = {
   'space-next': 'ctrl+right',
   'space-prev': 'ctrl+left',
   'mission-control': 'ctrl+up',
+  'mission-exit': 'escape',
   'app-windows': 'ctrl+down',
 };
 
@@ -153,11 +155,28 @@ export class Brain {
         if (this.mode === 'live' && e.active && !this.excluded()) this.moveCursor(e.x, e.y, e.t);
         break;
       case 'click':
+        // clicking a window in Mission Control opens it: Mission Control is closed now
+        this.mcOpenedAt = null;
         void this.perform('click');
+        break;
+      case 'three':
+        if (this.mcOpenedAt === null || e.t - this.mcOpenedAt > 60_000) {
+          this.mcOpenedAt = e.t;
+          void this.perform('mission-control');
+        }
+        break;
+      case 'fist':
+        // Only undoes what Gesto opened: a fist the rest of the time does nothing.
+        if (this.mcOpenedAt !== null && e.t - this.mcOpenedAt < 60_000) {
+          this.mcOpenedAt = null;
+          void this.perform('mission-exit');
+        }
         break;
     }
   }
 
+  /** when Gesto opened Mission Control (three fingers), so a fist can close it */
+  private mcOpenedAt: number | null = null;
   private lastMove = 0;
   /** At most ~60 cursor updates per second reach the helper. */
   private moveCursor(x: number, y: number, t: number) {
@@ -228,4 +247,5 @@ export const ACTION_LABEL: Record<ActionKind, { text: string; symbol: string }> 
   'mission-control': { text: 'Mission Control', symbol: 'rectangle.3.group' },
   'app-windows': { text: 'Ventanas de la app', symbol: 'macwindow.on.rectangle' },
   click: { text: 'Clic', symbol: 'cursorarrow.click' },
+  'mission-exit': { text: 'De vuelta', symbol: 'arrow.uturn.backward' },
 };

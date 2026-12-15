@@ -45,7 +45,14 @@ describe('Brain: gestures → actions on the Mac', () => {
     settings.update({ enabled: { ...settings.get().enabled, swipeTab: true } });
     expect(await run((p) => p.hold(400).swipe('two-finger', 'left').hold(300))).toEqual(['tab-next']);
     expect(await run((p) => p.hold(400).swipe('palm', 'left').hold(300))).toEqual(['space-next']);
-    expect(await run((p) => p.hold(400).swipe('palm', 'up').hold(300))).toEqual(['mission-control']);
+  });
+
+  it('three fingers open Mission Control; a fist goes back to where you were', async () => {
+    expect(await run((p) => p.hold(400).threeShow().hold(300))).toEqual(['mission-control', 'mission-exit']);
+  });
+
+  it('a fist on its own does nothing', async () => {
+    expect(await run((p) => p.hold(400).pose('fist', 250).hold(800).pose('relaxed', 250).hold(300))).toEqual([]);
   });
 
   it('classic direction flips horizontal swipes', async () => {

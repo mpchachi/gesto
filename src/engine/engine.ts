@@ -43,7 +43,7 @@ export const TIMING = {
  * second (a lazy half-second sweep peaks ~1, a quick flick 3+). What separates it from moving
  * the hand around is the rest of the stroke: calm onset, hand shape formed first, straight path.
  */
-export const SWEEP = { dist: 0.15, peak: 0.8 };
+export const SWEEP = { dist: 0.15, peak: 0.85 };
 
 interface Sample {
   t: number;
@@ -116,6 +116,10 @@ export class GestureEngine {
   private py = new OneEuro(1.2, 6);
   private cursor: { x: number; y: number } | null = null;
   private lastC: { x: number; y: number; t: number } | null = null;
+  private statics = {
+    three: { since: null as number | null, away: null as number | null, fired: false },
+    fist: { since: null as number | null, away: null as number | null, fired: false },
+  };
 
   constructor(config: Partial<EngineConfig> = {}) {
     this.config = {
@@ -199,6 +203,7 @@ export class GestureEngine {
     this.stepPointer(pose, f, raw, k, t, out, palmSpeed);
     this.stepPinch(f, t, out);
     if (!this.pinchActive && !this.pointing) {
+      this.stepStatic(pose, f, palmSpeed, t, out);
       this.stepThumbs(pose, f, t, out);
       this.stepSweep(pose, f, t, out);
     } else {
@@ -230,6 +235,7 @@ export class GestureEngine {
     this.py.reset();
     this.cursor = null;
     this.lastC = null;
+    for (const s of Object.values(this.statics)) Object.assign(s, { since: null, away: null, fired: false });
     this.lastFeatures = null;
     this.lastPose = 'none';
   }
@@ -342,6 +348,35 @@ export class GestureEngine {
         this.pinchRelease = null;
       }
     }
+  }
+
+  // ───────────────────────── static poses ─────────────────────────
+
+  /** Three fingers held up → 'three'; a fist held → 'fist'. Once per pose, hand roughly still. */
+  private stepStatic(pose: Pose, f: Features, speed: number, t: number, out: GestureEvent[]) {
+    // A deliberate three is crisp: three fingers fully straight, the pinky clearly folded. A relaxed
+    // hand (fingers progressively curled) is not.
+    const [i, m, r, p] = f.ext;
+    const crispThree = pose === 'three' && i > 0.85 && m > 0.85 && r > 0.82 && p < 0.45 && r - p > 0.45;
+    const hold = (k: 'three' | 'fist', ms: number) => {
+      const st = this.statics[k];
+      const on = k === 'three' ? crispThree : pose === 'fist';
+      if (on && speed < 0.6) {
+        st.away = null;
+        st.since ??= t;
+        if (!st.fired && t - st.since >= ms) {
+          st.fired = true;
+          this.lastAction = t;
+          out.push({ type: k, t });
+        }
+      } else {
+        st.since = null;
+        st.away ??= t;
+        if (t - st.away >= 250) st.fired = false;
+      }
+    };
+    if (this.config.enabled.swipeThree) hold('three', 350);
+    hold('fist', 220);
   }
 
   // ─────────────────────────── thumbs up ───────────────────────────
@@ -492,16 +527,10 @@ export class GestureEngine {
     const dy = s.last.y - s.start.y;
     let dir: SwipeDir | null = null;
     if (Math.abs(dx) >= th.dist * partial && Math.abs(dx) > 1.2 * Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
-    else if (partial === 1 && Math.abs(dy) >= th.dist && Math.abs(dy) > 1.2 * Math.abs(dx)) dir = dy > 0 ? 'down' : 'up';
+    // Vertical sweeps are not gestures any more: Mission Control is three fingers held up.
     if (!dir || s.peak < th.peak) return;
-    // Vertical needs an open-ish hand (raising a fist to the face is not Mission Control);
-    // down only with three fingers (dropping the hand to the mouse is not a gesture).
-    const shaped = (counts.palm + counts.three) / n;
-    if (dir === 'up' && shaped < 0.5) return;
-    // Down is never a gesture: it is what the hand does when it goes back to the mouse.
-    if (dir === 'down') return;
     // The hand has just entered the picture: entering is not a sweep.
-    if (s.start.t - this.appearedAt < 200) return;
+    if (s.start.t - this.appearedAt < 120) return;
 
     const opposite: Record<SwipeDir, SwipeDir> = { left: 'right', right: 'left', up: 'down', down: 'up' };
     if (this.lastSwipe) {

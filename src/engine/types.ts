@@ -44,6 +44,10 @@ export type GestureEvent =
   /** pointer mode: index fingertip mapped to the screen (0..1), mirrored to the user's view */
   | { type: 'pointer'; t: number; x: number; y: number; active: boolean }
   | { type: 'click'; t: number }
+  /** three fingers held up (index, middle, ring), hand still: Mission Control */
+  | { type: 'three'; t: number }
+  /** a closed fist held: go back (closes Mission Control when Gesto opened it) */
+  | { type: 'fist'; t: number }
   | { type: 'hand'; t: number; present: boolean };
 
 export type Pose = 'none' | 'open' | 'two' | 'three' | 'fist' | 'point' | 'thumbsUp' | 'pinch' | 'other';

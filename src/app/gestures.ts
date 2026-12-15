@@ -31,7 +31,7 @@ export const GESTURES: GestureInfo[] = [
     symbol: 'rectangle.3.group',
     name: 'Desliza la mano',
     action: 'Cambiar de escritorio',
-    how: 'Mueve la mano de un lado a otro, como si arrastraras la pantalla: cambias de escritorio. Da igual cómo tengas los dedos. Hacia arriba, Mission Control.',
+    how: 'Mueve la mano de un lado a otro, como si arrastraras la pantalla: cambias de escritorio. Da igual cómo tengas los dedos.',
     color: '#BF5AF2',
   },
   {
@@ -39,7 +39,7 @@ export const GESTURES: GestureInfo[] = [
     symbol: 'hand.raised.fingers.spread',
     name: 'Tres dedos',
     action: 'Mission Control',
-    how: 'Índice, corazón y anular estirados (el meñique a medio doblar vale) y sube la mano: Mission Control con todas tus ventanas.',
+    how: 'Enseña tres dedos (índice, corazón y anular; el meñique a medio doblar vale): se abre Mission Control con todas tus ventanas. Elige una apuntando y con 👌, o cierra el puño para volver a donde estabas.',
     color: '#0A84FF',
   },
   {

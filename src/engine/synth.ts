@@ -159,7 +159,7 @@ export function projectHand(p: HandParams): Pt[] {
 
 // ───────────────────────── performance scripting ─────────────────────────
 
-export type LabelType = 'pinch' | 'thumbs-up' | 'swipe';
+export type LabelType = 'pinch' | 'thumbs-up' | 'swipe' | 'three';
 export interface Label {
   type: LabelType;
   kind?: 'two-finger' | 'palm';
@@ -279,6 +279,17 @@ export class Performer {
     this.hold(this.rand(350, 600), 0.1);
     this.pose('relaxed', this.rand(220, 320));
     this.labels.push({ type: 'thumbs-up', tStart, tDone, tEnd: this.t });
+    return this;
+  }
+
+  /** Three fingers shown and held (pinky folded as far as anatomy allows), then a fist. */
+  threeShow() {
+    const tStart = this.t;
+    this.pose('three', this.rand(180, 260), { curl: [this.rand(0, 0.06), this.rand(0, 0.06), this.rand(0, 0.08), this.rand(0.7, 1)] as any });
+    const tDone = this.t;
+    this.hold(this.rand(500, 900), 0.05);
+    this.labels.push({ type: 'three', tStart, tDone, tEnd: this.t });
+    this.pose('fist', 220).hold(this.rand(300, 500), 0.05).pose('relaxed', 250);
     return this;
   }
 
@@ -445,7 +456,7 @@ export function makeSession(seed: number, durationMs: number, withGestures: bool
     () => P.thumbsUp(),
     () => P.swipe('two-finger', dirs[Math.floor(r() * 2)]),
     () => P.swipe('palm', dirs[Math.floor(r() * 2)]),
-    () => P.swipe('palm', 'up'),
+    () => P.threeShow(),
   ];
   while (P.t < durationMs) {
     if (withGestures && r() < 0.45) pos[Math.floor(r() * pos.length)]();

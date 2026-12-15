@@ -2,7 +2,7 @@
  * Camera → MediaPipe Hands → Frame stream, with an adaptive duty cycle:
  *
  *   • hand visible        → every camera frame (≈30 fps)
- *   • no hand for 1.5 s   → camera drops to 10 fps; 4 times per second a 32×18 thumbnail is
+ *   • no hand for 2.5 s   → camera drops to 10 fps; 4 times per second a 32×18 thumbnail is
  *                           diffed against the previous one, and MediaPipe only runs when
  *                           something moved (or every 2 s as a heartbeat)
  *
@@ -30,11 +30,12 @@ export interface FrameSource {
   readonly video: HTMLVideoElement | null;
 }
 
-const IDLE_AFTER_MS = 1500;
+// Stay in full-rate mode a while after the hand drops: raising it again responds instantly.
+const IDLE_AFTER_MS = 2500;
 const IDLE_INTERVAL_MS = 250;
 const HEARTBEAT_MS = 2000;
 /** with motion but no hand (someone at the desk), look for a hand at most this often */
-const IDLE_DETECT_MS = 800;
+const IDLE_DETECT_MS = 250;
 
 /** Cheap motion detector on a tiny grayscale thumbnail. */
 class MotionGate {
@@ -90,9 +91,10 @@ async function loadLandmarker() {
         baseOptions: { modelAssetPath: `${base}models/hand_landmarker.task`, delegate },
         runningMode: 'VIDEO',
         numHands: 1,
-        minHandDetectionConfidence: 0.6,
-        minHandPresenceConfidence: 0.6,
-        minTrackingConfidence: 0.5,
+        // Lower than MediaPipe's defaults: fists, side-on and half-closed hands must be found too.
+        minHandDetectionConfidence: 0.45,
+        minHandPresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
       }) as unknown as Promise<Landmarker>;
     try {
       return { lm: await make('GPU'), delegate: 'GPU' as const };
@@ -194,7 +196,7 @@ export class CameraTracker implements FrameSource {
   private smallCanvas: HTMLCanvasElement | null = null;
   private small(v: HTMLVideoElement): HTMLCanvasElement {
     const c = (this.smallCanvas ??= document.createElement('canvas'));
-    const w = 320;
+    const w = 480; // enough resolution to find fists and side-on hands, not only flat palms
     const h = Math.round((w * (v.videoHeight || 9)) / (v.videoWidth || 16));
     if (c.width !== w || c.height !== h) {
       c.width = w;

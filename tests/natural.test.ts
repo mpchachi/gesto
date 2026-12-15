@@ -46,8 +46,8 @@ describe('natural sweeps (300 random variations)', () => {
   const cases: { kind: 'palm' | 'three'; dir: SwipeDir }[] = [
     { kind: 'palm', dir: 'left' },
     { kind: 'palm', dir: 'right' },
-    { kind: 'palm', dir: 'up' },
-    { kind: 'three', dir: 'up' },
+    { kind: 'palm', dir: 'left' },
+    { kind: 'three', dir: 'left' },
     { kind: 'three', dir: 'right' },
     { kind: 'three', dir: 'left' },
   ];
@@ -186,10 +186,16 @@ describe('what the user actually does (reported problems)', () => {
     expect(swipesOf(P)).toContain('left');
   });
 
-  it('three fingers up with the pinky only half folded (real anatomy) ? Mission Control', () => {
-    const P = new Performer(96, { size: 0.18, x: 0.5, y: 0.65 });
-    P.hold(500).pose('three', 200, { curl: [0.05, 0.05, 0.2, 0.55] }).hold(250);
-    P.moveTo(0.5, 0.35, 320).hold(500);
-    expect(swipesOf(P)).toEqual(['up']);
+  it('three fingers shown, no movement, pinky only half folded (real anatomy): three, then fist', () => {
+    for (const pinky of [0.55, 0.75, 1]) {
+      const P = new Performer(96, { size: 0.18 });
+      P.hold(500).pose('three', 200, { curl: [0.03, 0.03, 0.06, pinky] }).hold(600, 0.05).pose('fist', 220).hold(400);
+      const e = new GestureEngine({ mirror: false });
+      const kinds = P.render(30, { noise: 0.003, dropout: 0.02 })
+        .flatMap((f) => e.push(f))
+        .map((x) => x.type)
+        .filter((x) => x === 'three' || x === 'fist' || x === 'swipe');
+      expect(kinds, `pinky curl ${pinky}`).toEqual(['three', 'fist']);
+    }
   });
 });

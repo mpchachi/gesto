@@ -218,6 +218,8 @@ const SECTIONS: Record<Section, (cleanup: Cleanup) => Node[]> = {
         if (e.type === 'thumbs-up') hit('thumbsUp');
         if (e.type === 'swipe') hit(e.kind === 'palm' ? 'swipeSpace' : e.kind === 'three' ? 'swipeThree' : 'swipeTab', e.dir === 'left' ? '←' : e.dir === 'right' ? '→' : e.dir === 'up' ? '↑' : '↓');
         if (e.type === 'click') hit('pointer');
+        if (e.type === 'three') hit('swipeThree', '✓');
+        if (e.type === 'fist') hit('swipeThree', '✊');
       },
     });
     void session.start().catch(() => {});
