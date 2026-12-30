@@ -3,135 +3,100 @@
 </p>
 
 <h1 align="center">Gesto</h1>
-<p align="center"><b>Controla tu Mac con la mano.</b><br/>Pellizca para dictar · 👍 para enviar · desliza para cambiar de pestaña.</p>
+<p align="center"><b>Control your Mac by moving your hand.</b><br/>Pinch to dictate · 👍 to send · swipe to change desktop.</p>
 
 <p align="center">
-  <a href="https://github.com/mpchachi/gesto/releases/latest/download/Gesto_universal.dmg"><b>Descargar para macOS</b></a> ·
-  <a href="https://mpchachi.github.io/gesto/">Web</a> ·
-  <a href="#cómo-funciona">Cómo funciona</a>
+  <a href="https://github.com/mpchachi/gesto/releases/latest/download/Gesto_universal.dmg"><b>Download for macOS</b></a> ·
+  <a href="https://mpchachi.github.io/gesto/">Website (Spanish)</a> ·
+  <a href="#how-it-works">How it works</a>
 </p>
 
-<p align="center"><img src=".github/demo.gif" width="720" alt="Demo: pellizco para dictar, pulgar arriba para enviar, deslizar para cambiar de pestaña" /></p>
+<p align="center"><img src=".github/demo.gif" width="720" alt="Demo: pinch to dictate, thumbs up to send, swipe to switch" /></p>
 
----
+Gesto is a menu bar app that watches your hand through the webcam and turns its movement into keyboard shortcuts and mouse clicks. Everything runs on your Mac. The app itself is in Spanish.
 
-## Instalar
+## Gestures
+
+| Gesture | What it does | In v0.1.1 |
+|---|---|---|
+| 🤏 **Pinch** and hold | Dictate with your own app (Wispr Flow, Superwhisper, macOS Dictation) by holding Fn | ✅ |
+| 👍 **Thumbs up** | Send (`Return`) | ✅ |
+| 🖐️ **Swipe your hand** sideways | Change desktop | ✅ |
+| 🤟 **Three fingers** | Open Mission Control; close your fist to go back | next release |
+| ☝️ **Point**, then 👌 | Move the cursor, then click | next release |
+
+In v0.1.1 the swipe needs an open hand, and swiping with two fingers changes tab. The next release drops both.
+
+You can turn each gesture on or off, adjust its sensitivity, exclude apps and pause everything with `⌥⌘G`.
+
+## Install
+
+Needs macOS 12 or later, on Apple Silicon or Intel.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mpchachi/gesto/main/install.sh | sh
 ```
 
-o con Homebrew:
+Or with Homebrew:
 
 ```sh
 brew tap mpchachi/gesto https://github.com/mpchachi/gesto
 brew install --cask gesto
 ```
 
-o descarga [`Gesto_universal.dmg`](https://github.com/mpchachi/gesto/releases/latest/download/Gesto_universal.dmg) y arrastra Gesto a Aplicaciones. macOS 12 o posterior, Apple Silicon e Intel.
+Or download the [`.dmg`](https://github.com/mpchachi/gesto/releases/latest/download/Gesto_universal.dmg) and drag Gesto to Applications. Gesto is not notarized by Apple yet, so macOS will warn you the first time you open it this way.
 
-> Las primeras versiones están firmadas ad-hoc (sin certificado de Apple). Con `curl` o Homebrew no verás ningún aviso; si abres el `.dmg` a mano, la primera vez haz clic derecho › **Abrir**.
+Gesto asks for two permissions: **Camera**, to see your hand, and **Accessibility**, to press keys for you.
 
-### Actualizar a la última build (mientras el repo sea privado)
+## Privacy
 
-```sh
-gh api repos/mpchachi/gesto/contents/scripts/update.sh -H "Accept: application/vnd.github.raw" | sh
+- **The video never leaves your Mac.** Each frame is analysed in memory and thrown away.
+- **Gesto doesn't record audio.** A pinch only holds Fn; your dictation app does the listening.
+- **No accounts, no analytics, no server.** It contacts GitHub only for updates.
+- **The camera stops** when you pause Gesto, lock the screen or put the Mac to sleep.
+
+## How it works
+
+```
+Camera ─▶ MediaPipe Hands ─▶ 21 points per frame
+       ─▶ Gesture engine (TypeScript) ─▶ gestures
+       ─▶ Native helper (Swift) ─▶ keys, cursor, clicks
 ```
 
-## Gestos
-
-| Gesto | Acción | Atajo que envía |
+| Part | Where | What it does |
 |---|---|---|
-| 🤏 **Pellizca** (mantén) | Dictar con **tu** app (Wispr Flow, Superwhisper, Dictado de macOS) | mantiene Fn / 🌐 |
-| 👍 **Pulgar arriba** | Enviar | `Return` |
-| 🖐️ **Mano abierta** y desliza ← → | Escritorio siguiente / anterior | `⌃→` / `⌃←` |
-| 🖐️ **Mano abierta** hacia arriba | Mission Control | `⌃↑` |
-| 🤟 **Tres dedos** arriba / abajo / lados | Mission Control / ventanas de la app / escritorios | `⌃↑` / `⌃↓` / `⌃←→` |
-| ☝️ **Apunta** y 👌 | el cursor sigue al índice; el OK hace clic | ratón |
+| Tracker | [`src/tracker`](src/tracker) | Runs MediaPipe on the webcam and slows down when there is no hand |
+| Gesture engine | [`src/engine`](src/engine) | Decides which gesture you made, from the hand points alone |
+| Brain | [`src/brain`](src/brain) | Maps each gesture to an action |
+| Overlay | [`src/overlay`](src/overlay) | The small island at the top of the screen that shows what Gesto sees |
+| Settings | [`src/app`](src/app) | Onboarding, practice and settings |
+| App shell | [`src-tauri`](src-tauri) | Menu bar app, built with Tauri |
+| Native helper | [`helper/main.swift`](helper/main.swift) | Presses keys and moves the cursor |
 
-Todo es configurable: sensibilidad por gesto, activar o desactivar cada uno, dirección natural o clásica, modo de dictado *mantener* o *alternar*, apps excluidas y atajo global de pausa (`⌥⌘G`).
+The hard part is telling a gesture from normal hand movement. The tests replay simulated recordings of both, with tracking noise added. Results on the current `main`:
 
-## Privacidad
-
-- **El vídeo nunca sale de tu Mac.** Cada fotograma se analiza en memoria con MediaPipe Hands (modelo y WASM incluidos en la app) y se descarta.
-- **Nunca usa el micrófono**: el pellizco solo pulsa Fn; el dictado lo hace la app que tú elijas.
-- **Sin servidor, sin cuentas, sin analíticas.** Solo se conecta a GitHub cuando tú buscas actualizaciones.
-- **La cámara se apaga sola** al pausar, bloquear la pantalla, cerrar la tapa o suspender el Mac.
-
-## Cómo funciona
-
-```
-Cámara ─▶ MediaPipe Hands (WebView, GPU) ─▶ 21 puntos por fotograma
-        ─▶ Motor de gestos (TypeScript, determinista) ─▶ eventos
-        ─▶ Helper nativo (Swift): dictado, Accesibilidad, atajos, permisos
-```
-
-| Pieza | Dónde | Qué hace |
-|---|---|---|
-| Motor de gestos | [`src/engine`](src/engine) | Filtro One-Euro con corte compartido, features invariantes a escala, máquinas de estado con histéresis. Puro y determinista. |
-| Overlay "isla" | [`src/overlay`](src/overlay) | Isla tipo notch / Dynamic Island: presencia, dictado en vivo, confirmaciones. |
-| Ajustes y onboarding | [`src/app`](src/app) | Ajustes estilo Ajustes del Sistema, onboarding de < 60 s, práctica y diagnóstico. |
-| Shell | [`src-tauri`](src-tauri) | App de barra de menús (sin Dock), icono con estados, ventana flotante sobre todos los escritorios. |
-| Helper nativo | [`helper/main.swift`](helper/main.swift) | `SFSpeechRecognizer` en el dispositivo, inserción por pegado con restauración del portapapeles, `CGEvent`, permisos TCC, SF Symbols, bloqueo/suspensión. |
-
-### Fiabilidad, medida
-
-El motor se valida en cada commit contra 24 minutos de grabaciones de landmarks (movimiento cotidiano delante del portátil + gestos deliberados, con ruido y pérdidas de tracking):
-
-| Métrica | Resultado | Objetivo |
-|---|---|---|
-| Falsos positivos (sobre eventos emitidos) | **0,5 %** | < 5 % |
-| Disparos accidentales sin gestos | **1 en 24 min** | — |
-| Aciertos | **98 %** | > 90 % |
-| Latencia p95 (gesto completo → acción) | **133 ms** pellizco · **114 ms** pulgar · **0 ms** deslizar | < 150 ms |
-| Coste del motor | **~10 µs / fotograma** | — |
-
-```sh
-npm test
-```
-
-Las grabaciones de 24 min son sintéticas (un modelo cinemático de la mano con ruido de tracker); además, `tests/real-hands.test.ts` usa landmarks de MediaPipe sobre **fotos reales** de manos. En **Ajustes › Diagnóstico › Grabar 10 s** puedes copiar una grabación real (solo coordenadas, sin imagen) y añadirla a `tests/fixtures` en un issue o PR.
-
-### Consumo (medido en Apple M1)
-
-Sin mano a la vista, la cámara baja a 10 fps y una puerta de movimiento (miniatura de 32×18) decide si merece la pena ejecutar el modelo. El workflow *E2E on a real Mac* lo mide en WebKit:
-
-| Situación | CPU que añade Gesto |
+| | |
 |---|---|
-| Nadie delante | **≈ 0 %** |
-| Alguien delante, sin mano | **1,9 %** |
-| Mano a la vista (seguimiento completo) | 22 % (12,8 fps en un M1 virtualizado) |
+| Gestures recognised, in 24 min of mixed use | 385 of 385 |
+| Wrong triggers in those sessions | 12 of 397 (3%) |
+| Accidental triggers in 24 min of ordinary movement | 20 |
+| Time to react (95th percentile) | pinch 132 ms, thumbs up 104 ms |
 
-El mismo workflow comprueba en una app AppKit real que el texto se inserta, que un ⌘Z lo deshace entero, que el portapapeles se restaura y que Return y ⌘⇧] / ⌘⇧[ llegan a la app activa.
+These are simulated hands, so expect real use to differ. A separate test uses hand points taken from real photos.
 
-## Desarrollo
+## Development
 
 ```sh
 npm install
-npm run setup            # descarga el modelo de MediaPipe y copia el WASM
-bash scripts/build-helper.sh   # (macOS) helper Swift universal
+npm run setup                  # downloads the MediaPipe model
+bash scripts/build-helper.sh   # builds the Swift helper (macOS)
 npm run tauri dev
 ```
 
-Sin Mac también puedes trabajar en la interfaz: `npm run dev` abre las ventanas en el navegador con un puente simulado y una mano sintética.
+`npm test` runs the gesture tests. `npm run dev` opens the interface in a browser with a simulated hand, so you can work on it without a Mac.
 
-| Script | |
-|---|---|
-| `npm test` | Tests del motor (latencia, falsos positivos, aciertos) |
-| `npm run assets` | Regenera iconos, iconos de la barra de menús, fondo del .dmg y tarjeta social |
-| `npm run demo-gif` | Regenera `.github/demo.gif` con el motor real |
-| `npm run landing:dev` | Web (GitHub Pages) |
+To publish a version, push a tag such as `v0.1.2`: GitHub Actions builds the app and creates the release.
 
-### Publicar una versión
+## License
 
-```sh
-git tag v0.1.0 && git push --tags
-```
-
-GitHub Actions compila el binario universal, crea el `.dmg` con fondo de instalación, firma el paquete del actualizador y publica todo en Releases junto con `latest.json`.
-
-**Notarización** (opcional, cuando tengas la cuenta de desarrollador de Apple): añade los secretos `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` y `APPLE_TEAM_ID`. El workflow de release los detecta y firma con Developer ID + notariza automáticamente.
-
-## Licencia
-
-MIT. El modelo de MediaPipe Hands es de Google, bajo Apache 2.0.
+MIT. The MediaPipe Hands model is by Google, under Apache 2.0.
